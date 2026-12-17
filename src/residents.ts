@@ -1,10 +1,12 @@
+import {countryPlaces} from './countryPlan'
+import {paths} from './geography'
 import * as T from 'three'
-import {walkHeight} from './geography'
+import {walkHeight,groundOffset} from './geography'
 import {person} from './characterArt'
 import {benches,lamps} from './planting'
 import {people} from './scenery'
 import {bicycle} from './bicycle'
-import type {Activity} from './poses'
+import {type Activity} from './poses'
 
 type Stop={x:number;z:number;action:Activity;seconds:number;facing:number}
 const stop=(x:number,z:number,action:Activity='idle',seconds=1,facing=0):Stop=>({x,z,action,seconds,facing})
@@ -46,13 +48,26 @@ export function residents(scene:T.Scene,lots:{x:number;z:number;w:number;d:numbe
       if(Math.hypot(x,z)<2.65||lots.some(p=>Math.abs(x-p.x)<p.w/2+.24&&Math.abs(z-p.z)<p.d/2+.24))return false
     }return true
   }
-  const roster=routes.map((route,i)=>{
-    if(!route.every((a,j)=>clear(a,route[(j+1)%route.length])))throw new Error('Blocked resident route: '+names[i])
+  const allRoutes=[...routes],allNames=[...names]
+  for(const place of countryPlaces){
+    const path=paths.reduce((best,p)=>Math.min(...p.map(([x,z])=>Math.hypot(x-place.x,z-place.z)))<Math.min(...best.map(([x,z])=>Math.hypot(x-place.x,z-place.z)))?p:best,paths[0])
+    let nearest=0;path.forEach(([x,z],i)=>{if(Math.hypot(x-place.x,z-place.z)<Math.hypot(path[nearest][0]-place.x,path[nearest][1]-place.z))nearest=i})
+    for(let resident=0;resident<2;resident++){
+      const section=path.slice(Math.max(0,nearest-8-resident*3),Math.min(path.length,nearest+9+resident*3))
+      const loop=[...section,...section.slice(1,-1).reverse()].map(([x,z],i)=>stop(x,z,i===0?'work':'idle',i===0?6:0))
+      if(loop.length>2&&loop.every((a,j)=>clear(a,loop[(j+1)%loop.length]))){
+        allRoutes.push(resident?[...loop.slice(Math.floor(loop.length/2)),...loop.slice(0,Math.floor(loop.length/2))]:loop)
+        allNames.push(place.name+(resident?' neighbor':' keeper'))
+      }
+    }
+  }
+  const roster=allRoutes.map((route,i)=>{
+    if(!route.every((a,j)=>clear(a,route[(j+1)%route.length])))throw new Error('Blocked resident route: '+allNames[i])
     const actor=person(i+1),bike=i===6||i===9?bicycle(i===6?'#a86b47':'#498787'):undefined
     scene.add(actor.root);if(bike)scene.add(bike.group)
     const first=route[0];actor.root.position.set(first.x,walkHeight(first.x,first.z)+.24,first.z);actor.root.rotation.y=first.facing
-    return {...actor,name:names[i],region:i<5?i:0,route,index:0,wait:bike?0:first.seconds,distance:0,bike,
-      radius:bike?.97:.43,passSide:1,velocity:0,ovenDuration:0,poseDt:0,inside:false,action:first.action,react:0,reaction:'wave' as Activity,heading:first.facing}
+    return {...actor,name:allNames[i],region:i<5?i:0,route,index:0,wait:bike?0:first.seconds,distance:0,bike,
+      gaitPhase:0,poseDistance:0,radius:bike?.97:.43,passSide:1,velocity:0,ovenDuration:0,poseDt:0,inside:false,action:first.action,react:0,reaction:'wave' as Activity,heading:first.facing}
   })
   let nextEvent=18,clearAt=0,chat=0,chatIndex=0,replied=false,nextChat=0
   const streetProps=[
@@ -60,7 +75,7 @@ export function residents(scene:T.Scene,lots:{x:number;z:number;w:number;d:numbe
     {x:-6.95,z:-4.94,w:1.65,d:.49},
     ...benches.map(([x,z])=>({x,z,w:2,d:.60})),
   ]
-  function tick(dt:number,time:number,player:T.Vector3,announce:(s:string)=>void,speaker:number){
+  function tick(dt:number,time:number,player:T.Vector3,announce:(s:string)=>void,speaker:number,playerRadius=.4){
     const florist=roster[5],baker=roster[8]
     if(speaker!==5&&speaker!==8&&!chat&&time>nextChat&&florist.index===2&&florist.wait>0&&florist.root.position.distanceTo(baker.root.position)<2){
       chat=5;chatIndex=(chatIndex+1)%lines.length;replied=false
@@ -70,7 +85,7 @@ export function residents(scene:T.Scene,lots:{x:number;z:number;w:number;d:numbe
     if(time>nextEvent){
       const options=roster.filter(n=>n.root.position.distanceTo(player)<12&&!n.bike&&n.action!=='sit'&&n!==baker&&n!==florist)
       const n=options[Math.floor(Math.random()*options.length)]
-      if(n&&!chat&&!n.inside){const choices=[['wave','waves at a swallow. It ignores the invitation.'],['work','checks both pockets. The missing pencil is behind one ear.'],['talk','rehearses a grand announcement for an audience of cobblestones.']] as const
+      if(n&&!chat&&!n.inside){const choices=[['wave','waves at a swallow. It ignores the invitation.'],['idle','stops to enjoy the breeze.'],['talk','rehearses a grand announcement for an audience of cobblestones.']] as const
         const [action,line]=choices[Math.floor(Math.random()*choices.length)];n.react=3.5;n.reaction=action;announce(n.name+' '+line);clearAt=time+4}
       nextEvent=time+20+Math.random()*16
     }
@@ -86,7 +101,7 @@ export function residents(scene:T.Scene,lots:{x:number;z:number;w:number;d:numbe
         const travel=Math.min(1,Math.max(0,timeInside/.9),Math.max(0,n.wait/.9))
         p.z=-6.19-travel*1.22
       }
-      n.root.visible=!(n.inside&&p.z< -7.05)
+      n.root.visible=p.distanceToSquared(player)<48**2&&!(n.inside&&p.z< -7.05)
       let moved=0,action:Activity
       if(chat>0&&(n===florist||n===baker)){
         action='talk';const other=n===baker?florist.root.position:baker.root.position;n.heading=Math.atan2(other.x-p.x,other.z-p.z)
@@ -96,8 +111,14 @@ export function residents(scene:T.Scene,lots:{x:number;z:number;w:number;d:numbe
       else if(n.wait>0){n.wait-=dt;action=here.action;n.heading=here.facing
         if(n.inside){action='walk';moved=dt*1.1;n.distance+=moved;n.heading=n.wait<1?0:Math.PI}}
       else{
-        const dx=to.x-p.x,dz=to.z-p.z,len=Math.hypot(dx,dz),speed=n.bike?2.25:.77+(i%3)*.085
-        n.velocity=T.MathUtils.damp(n.velocity,speed,5,dt);moved=Math.min(len,dt*n.velocity)
+        const dx=to.x-p.x,dz=to.z-p.z,len=Math.hypot(dx,dz),speed=n.bike?(n.profile.job==='courier'?2.55:2.1):1.24*n.profile.tempo
+        const desired=Math.atan2(dx,dz)
+        const error=Math.atan2(Math.sin(desired-n.root.rotation.y),Math.cos(desired-n.root.rotation.y))
+        const stopping=to.seconds>0&&!n.bike?Math.min(speed,Math.sqrt(2*2.1*len)):speed
+        const goal=stopping*(1-.94*T.MathUtils.smoothstep(Math.abs(error),.45,1.72))
+        n.velocity+=T.MathUtils.clamp(goal-n.velocity,-3.5*dt,2.2*dt)
+        n.heading=desired
+        moved=Math.min(len,dt*n.velocity)
         if(len>.001){
           const ux=dx/len,uz=dz/len,clearance=n.radius
           const valid=(x:number,z:number)=>{
@@ -108,7 +129,7 @@ export function residents(scene:T.Scene,lots:{x:number;z:number;w:number;d:numbe
               return !seat&&Math.abs(x-b.x)<b.w/2+.19&&Math.abs(z-b.z)<b.d/2+.19
             }))return false
             const closing=(q:T.Vector3,r:number)=>Math.hypot(x-q.x,z-q.z)<r&&Math.hypot(x-q.x,z-q.z)<Math.hypot(p.x-q.x,p.z-q.z)
-            return !closing(player,clearance+.4)&&!roster.some(o=>o!==n&&o.root.visible&&closing(o.root.position,clearance+o.radius+.08))
+            return !closing(player,clearance+playerRadius)&&!roster.some(o=>o!==n&&o.root.visible&&closing(o.root.position,clearance+o.radius+.08))
           }
           let nx=p.x+ux*moved,nz=p.z+uz*moved
           if(!valid(nx,nz)){
@@ -131,24 +152,33 @@ export function residents(scene:T.Scene,lots:{x:number;z:number;w:number;d:numbe
         // A person may be standing on a waypoint. Continue around them once
         // the route reaches their clearance boundary instead of circling it.
         const coversStop=(q:T.Vector3,r:number)=>Math.hypot(q.x-to.x,q.z-to.z)<r && remaining<r+.35
-        const occupied=coversStop(player,n.radius+.4)||roster.some(o=>o!==n&&o.root.visible&&coversStop(o.root.position,n.radius+o.radius+.08))
+        const occupied=coversStop(player,n.radius+playerRadius)||roster.some(o=>o!==n&&o.root.visible&&coversStop(o.root.position,n.radius+o.radius+.08))
         if(remaining<.012||occupied){
           n.index=(n.index+1)%n.route.length
           n.wait=n.bike||occupied?0:to.seconds*(.86+Math.random()*.28)
           n.ovenDuration=n.wait
         }
       }
-      p.y=walkHeight(p.x,p.z)+.24
-      n.root.rotation.y+=Math.atan2(Math.sin(n.heading-n.root.rotation.y),Math.cos(n.heading-n.root.rotation.y))*(1-Math.exp(-dt*9))
+      p.y=walkHeight(p.x,p.z)+groundOffset(p.x,p.z)
+      const turn=Math.atan2(Math.sin(n.heading-n.root.rotation.y),Math.cos(n.heading-n.root.rotation.y))
+      const angularLimit=(n.bike?3.8:5.4)*dt
+      n.root.rotation.y+=T.MathUtils.clamp(turn*(1-Math.exp(-dt*10)),-angularLimit,angularLimit)
       if(!moved)n.velocity=T.MathUtils.damp(n.velocity,0,8,dt)
+      if(n.bike)n.gaitPhase+=moved*2.65
+      n.poseDistance+=moved
       n.poseDt+=dt
-      const far=p.distanceToSquared(player)>26**2
+      const far=p.distanceToSquared(player)>32**2
       n.action=action
-      if(n.root.visible&&(!far||n.poseDt>.13)){
-        n.animate(action,n.distance*(n.bike?3.6:4.1),moved/Math.max(dt,.001),time*(.95+i*.012)+i*1.67,n.poseDt)
-        n.poseDt=0
+      if(n.root.visible&&(!far||n.poseDt>.066)){
+        const c=Math.cos(n.root.rotation.y),s=Math.sin(n.root.rotation.y)
+        const floor=(right:number,forward:number)=>{
+          const x=p.x+c*right+s*forward,z=p.z+c*forward-s*right
+          return walkHeight(x,z)+groundOffset(x,z)-p.y
+        }
+        n.animate(action,n.gaitPhase,n.poseDistance/Math.max(n.poseDt,.001),time*n.profile.tempo+i*1.67,n.poseDt,T.MathUtils.clamp(turn,-1,1),0,far?undefined:floor)
+        n.poseDt=0;n.poseDistance=0
       }
-      if(n.bike){n.bike.group.position.copy(p);n.bike.group.rotation.y=n.root.rotation.y;n.bike.spin(moved)}
+      if(n.bike){n.bike.group.position.copy(p);n.bike.group.rotation.y=n.root.rotation.y;n.bike.spin(moved,n.gaitPhase)}
     })
   }
   return {roster,tick,available:(i:number)=>!roster[i].inside&&!(chat>0&&(i===5||i===8))}

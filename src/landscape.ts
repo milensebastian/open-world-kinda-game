@@ -1,3 +1,4 @@
+import {forestDensity} from './countryPlan'
 import * as T from 'three'
 import {seeded} from './paint'
 type Lot={x:number,z:number,w:number,d:number}
@@ -5,14 +6,15 @@ import {terrainHeight,nearTrail,shoreDistance} from './geography'
 export function landscape(scene:T.Scene,lots:Lot[],planting:{free:(x:number,z:number,r:number)=>boolean}){
  const random=seeded(1542)
  const grass:number[]=[],tones:number[]=[]
- for(let i=0;i<18000;i++){
-   const x=random()*104-52,z=random()*104-52
-   if(!planting.free(x,z,.1)||shoreDistance(x,z)<7||nearTrail(x,z,1.2)||(Math.abs(x)<3.3||Math.abs(z)<3.3)||Math.hypot(x,z)<11.1||lots.some(b=>Math.abs(x-b.x)<b.w*.5+.2&&Math.abs(z-b.z)<b.d*.5+.2)||Math.hypot(x+27,z-6)<3.3)continue
-   const y=terrainHeight(x,z)+.02,clr=new T.Color(i%11===0?'#eac989':i%3?'#83a459':'#b7c878')
+ for(let i=0;i<78000;i++){
+   const x=random()*390-195,z=random()*390-195
+   if(!planting.free(x,z,.1)||shoreDistance(x,z)<7||nearTrail(x,z,2.15)||(Math.abs(x)<3.3||Math.abs(z)<3.3)||Math.hypot(x,z)<11.1||lots.some(b=>Math.abs(x-b.x)<b.w*.5+.2&&Math.abs(z-b.z)<b.d*.5+.2)||Math.hypot(x+27,z-6)<3.3)continue
+   if(Math.sin(x*.34+Math.cos(z*.13)*2)<-.5&&forestDensity(x,z)<.3)continue
+   const y=terrainHeight(x,z)+.02,clr=new T.Color(i%11===0?'#eac989':i%3?'#37905d':'#71bc72')
    for(let j=0;j<5;j++){
      const angle=random()*Math.PI*2,dx=Math.cos(angle),dz=Math.sin(angle),spread=random()*.16
-     const xx=x+dx*spread,zz=z+dz*spread,width=.012+random()*.017,height=.09+random()*.21
-     grass.push(xx-dz*width,y,zz+dx*width,xx+dz*width,y,zz-dx*width,xx+dx*height*.52,y+height,zz+dz*height*.52)
+     const xx=x+dx*spread,zz=z+dz*spread,width=.021+random()*.022,height=.085+random()*.17
+     grass.push(xx-dz*width,y,zz+dx*width,xx+dz*width,y,zz-dx*width,xx+dx*height*.73,y+height,zz+dz*height*.73)
      for(const brightness of [.57,.69,1.12])tones.push(clr.r*brightness,clr.g*brightness,clr.b*brightness)
    }
  }

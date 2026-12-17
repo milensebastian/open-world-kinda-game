@@ -57,10 +57,12 @@ function glazing(){
 export function architecture(scene:T.Scene) {
   const stone=finish(false),tiles=finish(true),plaster=plasterFinish(),glass=glazing()
   const batches=new Map<string,{material:T.MeshStandardMaterial,parts:T.BufferGeometry[]}>()
+  let rotation=0,pivotX=0,pivotZ=0
+  function orient(x:number,z:number,angle:number){pivotX=x;pivotZ=z;rotation=angle}
   function surface(g:T.BufferGeometry,map:T.Texture,color:string,x:number,y:number,z:number) {
     const key=map.uuid+color
     if(!batches.has(key))batches.set(key,{material:new T.MeshStandardMaterial({map,color,bumpMap:map===glass?null:map,bumpScale:.029,roughness:map===glass?.22:.94}),parts:[]})
-    g.translate(x,y,z);batches.get(key)!.parts.push(g)
+    g.translate(x,y,z);if(rotation){g.translate(-pivotX,0,-pivotZ);g.rotateY(rotation);g.translate(pivotX,0,pivotZ)}batches.get(key)!.parts.push(g)
   }
   function block(x:number,y:number,z:number,w:number,h:number,d:number,color:string,map=stone){
     const g=new T.BoxGeometry(w,h,d),uv=g.attributes.uv
@@ -117,5 +119,5 @@ export function architecture(scene:T.Scene) {
     const uv=g.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*repeatX,uv.getY(i)*repeatY)
     surface(g,tiles,color,x,y,z)
   }
-  return {house,block,pane,roofSurface,flush}
+  return {house,block,pane,roofSurface,flush,orient}
 }

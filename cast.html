@@ -1,0 +1,48 @@
+<!DOCTYPE html><html><head><title>Sora Bay | Cast review</title></head>
+<body style="margin:0;background:#bdd1d9"><div id="status">Loading residents</div>
+<script type="module">
+import * as T from 'three'
+import {loadPeople,person} from './src/characterArt'
+import {bicycle} from './src/bicycle'
+const renderer=new T.WebGLRenderer({antialias:true})
+renderer.setSize(1140,720)
+const scene=new T.Scene()
+scene.background=new T.Color('#bdd1d9')
+const camera=new T.OrthographicCamera(-3.42,3.42,2.16,-2.16,.01,80)
+camera.position.set(0,1,16)
+camera.lookAt(0,1,0)
+const sun=new T.DirectionalLight('#fff1e5',2.1)
+sun.position.set(3,6,5)
+scene.add(sun,new T.HemisphereLight(0xfff8ef,0xcfdbef,1.5))
+await loadPeople()
+const actors=[]
+const gait=location.search==='?motion'
+const page=gait?0:Number(location.search.slice(1)||0)
+for(let i=0;i<10;i++){
+ const id=i+1+page*10
+ if(id>38)break
+ const actor=person(gait?0:id)
+ const model=new T.Group()
+ model.add(actor.root)
+ scene.add(model)
+ const action=gait?(i<5?'walk':'run'):({guide:'wave',courier:'ride',mechanic:'ride',cleaner:'sweep'})[actor.profile.job]||'work'
+ if(action==='ride')model.add(bicycle('#23777a').group)
+ model.position.set((i%5-2)*1.35,i<5?1.04:-1.11,0)
+ model.rotation.y=gait?1.47:i%2?-.41:.45
+ if(gait){
+   const speed=i<5?1.68:4.65
+   for(let k=0;k<120+(i%5)*(i<5?10:8);k++)actor.animate(action,0,speed,k/60,1/60)
+ }
+ actors.push([actor,action,model])
+}
+document.body.replaceChildren(renderer.domElement)
+function draw(ms){
+ const t=ms*.001
+ for(const [actor,action,model] of actors){
+   if(!gait)actor.animate(action,t*4,0,t,.033)
+ }
+ renderer.render(scene,camera)
+ if(!gait)requestAnimationFrame(draw)
+}
+draw(0)
+</script></body></html>

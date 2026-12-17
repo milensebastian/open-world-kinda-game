@@ -1,86 +1,125 @@
+import {canopy} from './foliage'
+import {toGlobe} from './planet'
 import * as T from 'three'
 import { seeded } from './paint'
 
 type Species = 'oak' | 'blossom' | 'pine' | 'cypress'
 
-// A cutout contains a whole branching spray, with daylight between its leaves.
-function sprayTexture(needle: boolean) {
-  const canvas = document.createElement('canvas')
-  canvas.width = canvas.height = 256
-  const ctx = canvas.getContext('2d')!, random = seeded(needle ? 437 : 824)
-  function twig(x: number, y: number, angle: number, length: number, depth: number) {
-    const dx = Math.cos(angle), dy = Math.sin(angle)
-    ctx.strokeStyle = depth ? '#70634b' : '#788254'
-    ctx.lineWidth = depth + 0.9
-    ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x+dx*length,y+dy*length); ctx.stroke()
-    for(let i=1;i<=8;i++) {
-      const t=i/8, side=i%2?1:-1, a=angle+side*(0.49+random()*.48)
-      const xx=x+dx*length*t, yy=y+dy*length*t
-      if(depth) twig(xx,yy,a,length*(.74-.28*t),depth-1)
-      else {
-        const light=45+random()*31
-        ctx.fillStyle='hsl('+ (needle?90:75+random()*20) +' 23% '+light+'%)'
-        ctx.beginPath()
-        ctx.ellipse(xx+Math.cos(a)*4,yy+Math.sin(a)*4,needle?8:7,needle?1.25:3.2,a,0,Math.PI*2)
-        ctx.fill()
-      }
-    }
-  }
-  twig(128,249,-Math.PI/2,128,2)
-  const map=new T.CanvasTexture(canvas); map.colorSpace=T.SRGBColorSpace
-  return map
-}
-
 export function woodland(scene:T.Scene) {
-  const random=seeded(9127), bark:T.Matrix4[]=[], broad:T.Matrix4[]=[], needles:T.Matrix4[]=[]
-  const broadColors:T.Color[]=[], needleColors:T.Color[]=[]
+  const random=seeded(9127), bark:T.Matrix4[]=[], crowns:T.Matrix4[]=[]
+  const leafColors:T.Color[]=[]
   const up=new T.Vector3(0,1,0), object=new T.Object3D()
   function limb(a:T.Vector3,b:T.Vector3,r:number) {
     const dir=b.clone().sub(a)
-    object.position.copy(a).lerp(b,.5);object.scale.set(r,dir.length(),r)
+    object.position.copy(a).lerp(b,.5);object.scale.set(r,dir.length()+r*.48,r)
     object.quaternion.setFromUnitVectors(up,dir.normalize());object.updateMatrix();bark.push(object.matrix.clone())
   }
   function tree(x:number,y:number,z:number,size:number,species:Species) {
-    const conifer=species==='pine'||species==='cypress'
-    const point=(dx:number,h:number,dz:number)=>new T.Vector3(x+dx*size,y+h*size,z+dz*size)
-    const height=conifer?4.8:5.4, count=conifer?52:32, phase=random()*Math.PI*2
-    const lean=(random()-.5)*.55, origin=point(0,-.12,0), fork=point(lean,2,0)
-    limb(origin,fork,conifer?.15:.29);limb(fork,point(lean*.5,height,0),conifer?.1:.18)
-    for(let i=0;i<count;i++) {
-      const t=i/count,a=i*2.39996+phase+random()*.35
-      const radius=conifer?(1-t)*(species==='cypress'?.63:1.48)+.07:1.85*Math.sqrt(1-t)*(.72+random()*.35)
-      const startH=conifer?.65+t*3.95:1.45+t*3.45
-      const start=point(lean*(1-t),startH,0)
-      const bend=point(Math.cos(a)*radius*.53+lean*.5,startH+(conifer?.04:.72),Math.sin(a)*radius*.53)
-      const tip=point(Math.cos(a)*radius,startH+(conifer?.2:1.42)+random()*.28,Math.sin(a)*radius)
-      limb(start,bend,(conifer?.056:.128)*(1-.65*t));limb(bend,tip,(conifer?.032:.073)*(1-.6*t))
-      for(let j=0;j<(conifer?4:9);j++) {
-        const along=.42+random()*.65, yaw=a+(random()-.5)*1.8
-        object.position.copy(bend).lerp(tip,along)
-        object.rotation.set(0,Math.PI/2-yaw,0)
-        object.rotateZ((conifer?-1.06:-.74)+(random()-.5)*.8); object.rotateY(random()*2.6)
-        const span=size*(conifer?.72*(1-t)+.28:1.23)*(.77+random()*.52)
-        object.scale.set(span,span*(conifer?1.1:1.28),1);object.updateMatrix()
-        ;(conifer?needles:broad).push(object.matrix.clone())
-        const pigment=new T.Color(species==='blossom'&&j%3===0?'#f2c6b6':conifer?'#a9b8a8':'#bfca9b')
-        pigment.multiplyScalar(.74+.22*t+random()*.26)
-        ;(conifer?needleColors:broadColors).push(pigment)
+    const pink=species==='blossom',roll=random()
+    const form=species==='cypress'?'spire':pink?'fan':roll<.23?'column':roll<.48?'fan':roll<.77?'fork':'windswept'
+    const high=form==='column'||form==='spire'
+    const height=size*(high?6.7:form==='fan'?4.2:5.5)*(.81+random()*.44)
+    const spread=size*(form==='spire'?.64:form==='column'?1.03:form==='fan'?2.04:1.55)*(.79+random()*.41)
+    const phase=random()*Math.PI*2,lean=height*(form==='windswept'?.22:.03+random()*.055)
+    const hue=pink?'#eca69e':['#43ab7c','#409b71','#59ba86','#419e77','#388961'][Math.floor(random()*5)]
+    const point=(t:number,r=0,a=phase)=>new T.Vector3(
+      x+Math.cos(phase)*lean*t+Math.cos(a)*r,
+      y+height*t,z+Math.sin(phase)*lean*t+Math.sin(a)*r)
+    const forkH=form==='fork'?.2:high?.5:.34+random()*.1
+    const fork=point(forkH),top=point(.85)
+    const thickness=Math.min(.43,size*(high?.132:.18)*(.8+random()*.44))
+    const knee=point(forkH*.53,thickness*.61,phase+1.3)
+    limb(point(-.08),knee,thickness*1.13)
+    limb(knee,fork,thickness*.92)
+    limb(fork,top,thickness*.79)
+    // Short broken limbs punctuate the bare lower part of taller trees.
+    for(let j=0;j<(high?4:2);j++){
+      const t=.21+j*.083+random()*.04,a=phase+2.48*j
+      const root=t<forkH*.53?point(-.08).lerp(knee,(t+.08)/(forkH*.53+.08))
+        :t<forkH?knee.clone().lerp(fork,(t/forkH-.53)/.47):point(t)
+      const elbow=root.clone().add(new T.Vector3(Math.cos(a)*.31,.09,Math.sin(a)*.31).multiplyScalar(size))
+      const end=elbow.clone().add(new T.Vector3(Math.cos(a)*.13,.21,Math.sin(a)*.13).multiplyScalar(size))
+      limb(root,elbow,thickness*.42);limb(elbow,end,thickness*.27)
+    }
+    function crown(center:T.Vector3,r:number,h:number,light:number){
+      object.position.copy(center);object.rotation.set(0,0,random()*.68-.34)
+      object.scale.set(r,h,r*(.76+random()*.41))
+      object.updateMatrix();crowns.push(object.matrix.clone())
+      leafColors.push(new T.Color(hue).multiplyScalar(light))
+    }
+    const count=3+Math.floor(random()*3)
+    for(let i=0;i<count;i++){
+      const t=i/count,a=phase+i*2.4+random()*.46
+      const r=spread*(.64+random()*.46)*(high?1-t*.6:1)
+      const start=point(forkH+t*.29)
+      const level=(high?.63:form==='fan'?.69:.60)+t*(form==='fan'?.14:.24)+random()*.084
+      const bend=point((forkH+t*.29+level)*.5,r*.71,a-.14)
+      const tip=point(level,r,a)
+      limb(start,bend,thickness*.56);limb(bend,tip,thickness*.39)
+      const width=spread*(.74+random()*.33)
+      const depth=high?height*.146:width*(form==='fan'?.78:1.0)
+      crown(tip,width,depth,.78+t*.32)
+      const twig=point(level-.045,r*1.16,a+.46)
+      limb(bend,twig,thickness*.23)
+      if(i%3!==1)crown(twig,width*.64,depth*.73,.78+random()*.16)
+      if(i%2===0&&!high){
+        const fringe=tip.clone().add(new T.Vector3(Math.cos(a)*width*.92,depth*.1,Math.sin(a)*width*.92))
+        crown(fringe,width*.34,depth*.39,.88+random()*.26)
       }
+    }
+    crown(top,spread*1.08,height*(high?.21:.18),1.1)
+    if(!high)crown(point(.92,spread*.37,phase+.65),spread*.69,height*.16,1.16)
+  }
+  function bush(x:number,y:number,z:number,size:number){
+    const hue=['#409c68','#338859','#54af70'][Math.floor(random()*3)]
+    const a=random()*Math.PI*2
+    for(const side of [0,-1,1]){
+      const w=size*(side?.61:.93),h=w*(.63+random()*.44)
+      object.position.set(x+side*.59*size*Math.cos(a),y+h*.46,z+side*.59*size*Math.sin(a))
+      object.rotation.set(0,0,side*.22)
+      object.scale.set(w,h,w*.83)
+      object.updateMatrix()
+      crowns.push(object.matrix.clone())
+      leafColors.push(new T.Color(hue).multiplyScalar(side?.82:1.08))
     }
   }
   function flush() {
-    function batch(g:T.BufferGeometry,m:T.Material,matrices:T.Matrix4[],colors?:T.Color[]) {
-      const mesh=new T.InstancedMesh(g,m,matrices.length)
-      matrices.forEach((matrix,i)=>{mesh.setMatrixAt(i,matrix);if(colors)mesh.setColorAt(i,colors[i])})
-      mesh.castShadow=mesh.receiveShadow=true;mesh.computeBoundingSphere();scene.add(mesh)
+    const trunk=new T.CylinderGeometry(.64,1,1,8).toNonIndexed()
+    const colors=[]
+    for(let i=0;i<trunk.attributes.position.count;i+=3){
+      const edge=trunk.attributes.normal.getX(i)+trunk.attributes.normal.getZ(i)*.32
+      const shade=new T.Color(edge>.52?'#61585a':edge<-.48?'#39353c':'#50494e')
+      for(let j=0;j<3;j++)colors.push(shade.r,shade.g,shade.b)
     }
-    batch(new T.CylinderGeometry(.56,1,1,8),new T.MeshStandardMaterial({color:'#635446',roughness:1}),bark)
-    for(const conifer of [false,true]) {
-      const matrices=conifer?needles:broad
-      if(!matrices.length)continue
-      const g=new T.PlaneGeometry(1,1);g.translate(0,.5,0)
-      batch(g,new T.MeshLambertMaterial({map:sprayTexture(conifer),alphaTest:.23,side:T.DoubleSide}),matrices,conifer?needleColors:broadColors)
-    }
+    trunk.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+    batch(scene,trunk,new T.MeshBasicMaterial({vertexColors:true}),bark)
+    const {geo,mat}=canopy()
+    batch(scene,geo,mat,crowns,leafColors)
   }
-  return {tree,flush}
+  return {tree,bush,flush}
+}
+
+export function batch(scene:T.Scene,g:T.BufferGeometry,m:T.Material,matrices:T.Matrix4[],colors?:T.Color[]) {
+  // Use globe-space bounds for culling because the vertex shader
+  // bends the flat instance matrices after Three's normal bounds pass.
+  const tiles=new Map<number,number[]>()
+  matrices.forEach(({elements:e},i)=>{
+    const id=Math.floor(e[12]/32)*100+Math.floor(e[14]/32)
+    if(!tiles.has(id))tiles.set(id,[])
+    tiles.get(id)!.push(i)
+  })
+  for(const ids of tiles.values()){
+    const mesh=new T.InstancedMesh(g,m,ids.length)
+    ids.forEach((index,i)=>{
+      mesh.setMatrixAt(i,matrices[index])
+      if(colors)mesh.setColorAt(i,colors[index])
+    })
+    mesh.castShadow=mesh.receiveShadow=true
+    mesh.computeBoundingSphere()
+    const bound=mesh.boundingSphere!
+    toGlobe(bound.center,bound.center)
+    bound.radius*=1.32
+    mesh.userData.woodland=true
+    scene.add(mesh)
+  }
 }
