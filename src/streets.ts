@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {streetCorners} from './corners'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {detailBatch} from './details'
 import {firstNewShop,houses,type Footprint,type plantingPlan} from './planting'
@@ -152,5 +153,6 @@ export function streets(scene:T.Scene,lots:Footprint[],planting:ReturnType<typeo
       count++
     }
   }
+  streetCorners(scene,lots,planting)
   finish();batch.flush()
 }

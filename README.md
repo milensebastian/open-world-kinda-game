@@ -4,7 +4,7 @@ A free-roaming island city built with Three.js, TypeScript, React and Vite. Both
 
 Run npm ci and npm run dev for development. Build with npm run build and serve dist at the site root.
 
-Use WASD to walk, Shift to run, Space to jump, E to ride or park a bicycle, M to travel and Esc for controls and sound. Drag to orbit and scroll to zoom.
+Use WASD to walk, Shift to run, Space to jump, E to ride or park a bicycle, M to travel and Esc for controls and sound. The camera follows your heading. Hold W with A or D to steer, drag to look around and scroll to zoom.
 
 ## Models
 

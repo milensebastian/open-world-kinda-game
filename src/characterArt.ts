@@ -1,3 +1,4 @@
+import {stemZ,wheelbase} from './bicycle'
 import {retarget} from './mocap'
 import {locomotion,type FloorSample} from './locomotion'
 import * as T from 'three'
@@ -67,6 +68,19 @@ export function person(role:number){
         }
       }
     }
+    if(!role&&/HAIR|Tops|Bottoms|Shoes/.test(m.name)){
+      const cloth=/Tops/.test(m.name)?'#26393d':/Shoes/.test(m.name)?'#293239':'#202933'
+      m.color.set(cloth)
+      m.onBeforeCompile=shader=>{
+        shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+          vec3 baseInk=diffuseColor.rgb;
+          #include <map_fragment>
+          float fold=dot(diffuseColor.rgb,vec3(.3,.6,.1))/max(.001,dot(baseInk,vec3(.3,.6,.1)));
+          diffuseColor.rgb=baseInk*(.8+.55*smoothstep(.05,.13,fold));
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.81,.76,.59),smoothstep(.54,.8,fold));
+        `)
+      }
+    }
     // Preserve painted facial highlights in shadow.
     m.emissiveMap=m.map
     m.emissive.copy(m.color).multiplyScalar(m.name.includes('FACE')?.23:.11)
@@ -81,10 +95,12 @@ export function person(role:number){
   const localRotation=new T.Quaternion()
   // Solve the elbow triangle in shoulder space with the wrist just behind
   // each grip. The same bicycle is shared by different arm lengths.
-  function holdBar(i:number,blend:number){
+  function holdBar(i:number,blend:number,steer:number){
     const {upper,fore,hand}=limbs[i],side=i?1:-1
     const a=fore.position.length(),b=hand.position.length()
-    target.set(side*.228,1.095,.335)
+    const gripX=side*.228,reachZ=stemZ-.035-wheelbase/2
+    target.set(gripX*Math.cos(steer)+reachZ*Math.sin(steer),1.095,
+      wheelbase/2-gripX*Math.sin(steer)+reachZ*Math.cos(steer))
     root.localToWorld(target)
     upper.parent!.worldToLocal(target).sub(upper.position)
     const reach=T.MathUtils.clamp(target.length(),Math.abs(a-b)+.001,a+b-.001)
@@ -145,8 +161,10 @@ export function person(role:number){
   const steps=locomotion(hips,limbs,size,role)
   const applyCapture=retarget()
   let riding=0,sitting=0,grounded=1,swim=0,grasp=0
-  function animate(action:Activity,phase:number,speed:number,time:number,dt:number,turn=0,lift=0,floor?:FloorSample){
-    const gait=steps.update(action,speed,dt,root.rotation.y,lift,floor)
+  let lastX=root.position.x,lastZ=root.position.z
+  function animate(action:Activity,phase:number,speed:number,time:number,dt:number,turn=0,lift=0,floor?:FloorSample,dx=root.position.x-lastX,dz=root.position.z-lastZ,steer=0){
+    const gait=steps.update(action,speed,dt,root.rotation.y,lift,floor,dx,dz,time*1.04)
+    lastX=root.position.x;lastZ=root.position.z
     drive(action,phase,speed,time,dt,turn,lift,gait)
     grounded=T.MathUtils.damp(grounded,gait.planted?1:0,24,dt)
     swim=T.MathUtils.damp(swim,action==='swim'?1:0,9,dt)
@@ -155,8 +173,7 @@ export function person(role:number){
     const gripTarget=action==='ride'?.94:action==='work'||action==='sweep'?.53:action==='wave'||action==='swim'?.06:.24+.4*gait.run*gait.weight
     grasp=T.MathUtils.damp(grasp,gripTarget,13,dt)
     const b=rig.body.rotation
-    const sway=(1-gait.weight)*.013*Math.sin(time*1.04+role)
-    hips.position.x=steps.center+grounded*T.MathUtils.lerp(.033*gait.transfer+sway,T.MathUtils.clamp(gait.clip.frame[6],-.043,.043),gait.clip.weight*.74)
+    hips.position.x=steps.center+grounded*gait.shift
     hips.rotation.x=-.83*swim
     spine.rotation.set(-b.x-riding*.29-.27*swim,b.y*.65+.19*swim*Math.sin(time*3),-b.z*.6)
     boneChest.rotation.set(-.012*Math.sin(time*1.48+role),b.y*.35,-b.z*.4)
@@ -169,21 +186,13 @@ export function person(role:number){
       // Lower the T-pose, then bend the elbow in its local frame.
       upper.rotation.set(-arm.x-.20*riding,0,side*1.39-arm.z-side*.055*riding)
       fore.rotation.set(0,side*rig.elbows[i].rotation.x,0)
-      if(riding>.001)holdBar(i,riding)
-      let hip=rig.legs[i].rotation.x,knee=rig.knees[i].rotation.x
-      if(riding>.001){
-        // Two-link inverse kinematics, with each ankle following its own pedal.
-        const a=shin.position.length(),c=foot.position.length()
-        const down=1.08+thigh.position.y-.46-.15*side*Math.sin(phase)
-        const forward=.19+.15*side*Math.cos(phase)
-        const bend=Math.acos(T.MathUtils.clamp((down*down+forward*forward-a*a-c*c)/(2*a*c),-1,1))
-        hip=T.MathUtils.lerp(hip,-Math.atan2(forward,down)-Math.atan2(c*Math.sin(bend),a+c*Math.cos(bend)),riding)
-        knee=T.MathUtils.lerp(knee,bend,riding)
-      }
+      if(riding>.001)holdBar(i,riding,steer)
+      const hip=rig.legs[i].rotation.x,knee=rig.knees[i].rotation.x
       thigh.rotation.set(-hip,0,-side*(.035+.045*riding))
       shin.rotation.x=-knee
       foot.rotation.x=(hip+knee)*Math.max(riding,sitting)-.45*swim
       steps.solve(i,gait.drop,grounded)
+      if(riding>.001)steps.pedal(i,phase,riding)
       limbs[i].hand.rotation.z=side*(.09*gait.weight+.07*Math.sin(gait.phase)*gait.weight)
       limbs[i].hand.rotation.x=.12*gait.drive
       for(const {joint,curl} of limbs[i].fingers)joint.rotation.z=side*grasp*curl

@@ -3,18 +3,19 @@ import {toGlobe} from './planet'
 
 // All details use local coordinates in a facade or vehicle frame.
 export function detailBatch(scene:T.Scene){
-  const shapes=[new T.BoxGeometry(),new T.CylinderGeometry(.5,.5,1,16).rotateZ(Math.PI/2),new T.IcosahedronGeometry(.5,0)]
+  const shapes=[new T.BoxGeometry(),new T.CylinderGeometry(.5,.5,1,16).rotateZ(Math.PI/2),new T.IcosahedronGeometry(.5,0),new T.CylinderGeometry(.5,.5,1,24).rotateX(Math.PI/2),new T.CylinderGeometry(.11,.5,1,8)]
   const items=shapes.map(()=>[] as {matrix:T.Matrix4;color:string}[])
   const part=new T.Object3D(),base=new T.Matrix4()
   function frame(x:number,y:number,z:number,yaw:number){
     base.makeRotationY(yaw).setPosition(x,y,z)
-    return (dx:number,dy:number,dz:number,w:number,h:number,d:number,color:string,shape=0)=>{
-      part.position.set(dx,dy,dz);part.scale.set(w,h,d);part.updateMatrix()
+    return (dx:number,dy:number,dz:number,w:number,h:number,d:number,color:string,shape=0,roll=0)=>{
+      part.rotation.z=roll;part.position.set(dx,dy,dz);part.scale.set(w,h,d);part.updateMatrix()
       items[shape].push({matrix:part.matrix.clone().premultiply(base),color})
     }
   }
   function flush(){
     items.forEach((list,k)=>{
+      if(!list.length)return
       const mesh=new T.InstancedMesh(shapes[k],new T.MeshLambertMaterial(),list.length)
       list.forEach(({matrix,color},i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,new T.Color(color))})
       mesh.castShadow=mesh.receiveShadow=true;scene.add(mesh)

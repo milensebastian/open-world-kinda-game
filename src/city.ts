@@ -16,6 +16,27 @@ export async function loadCity(){
  const loader=new GLTFLoader()
  await Promise.all(names.map(async name=>{
    const {scene}=await loader.loadAsync('/city/'+name+'.glb')
+   if(name==='detail-awning-wide'||name==='detail-light-single'||name==='detail-dumpster-closed'){
+     const base=name==='detail-awning-wide'?'#547874':name==='detail-light-single'?'#586661':'#80997a'
+     scene.traverse(obj=>{if(obj instanceof T.Mesh)obj.material=new T.MeshLambertMaterial({color:base})})
+   }
+   if(name.startsWith('building-')){
+     scene.traverse(obj=>{
+       if(!(obj instanceof T.Mesh))return
+       const m=obj.material as T.MeshStandardMaterial
+       m.onBeforeCompile=shader=>{
+         shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+           #include <map_fragment>
+           vec3 tex=diffuseColor.rgb;
+           float lum=dot(tex,vec3(.24,.65,.11));
+           vec3 plaster=mix(vec3(.136,.173,.17),vec3(.472,.49,.408),smoothstep(.15,.34,lum));
+           plaster+=.081*step(.72,lum);
+           float saturation=max(max(tex.r,tex.g),tex.b)-min(min(tex.r,tex.g),tex.b);
+           diffuseColor.rgb=mix(plaster,tex,.16+.54*smoothstep(.11,.32,saturation));
+         `)
+       }
+     })
+   }
    models.set(name,scene)
  }))
 }
@@ -55,7 +76,11 @@ export function city(scene:T.Scene,lots:Footprint[]){
    group.updateMatrixWorld(true)
    group.traverse(o=>{
      if(!(o instanceof T.Mesh))return
-     if(!batches.has(o.geometry))batches.set(o.geometry,{material:o.material,matrices:[]})
+     if(!batches.has(o.geometry)){
+       const material=o.material.clone()
+       material.onBeforeCompile=o.material.onBeforeCompile
+       batches.set(o.geometry,{material,matrices:[]})
+     }
      batches.get(o.geometry)!.matrices.push(o.matrixWorld.clone())
    })
  }

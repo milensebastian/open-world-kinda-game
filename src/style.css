@@ -20,3 +20,22 @@
 .ride-tools button{border:1px solid #b3b7a2;background:#faf8e9;color:#314839;border-radius:18px;padding:10px 16px;font:inherit;cursor:pointer;touch-action:none}
 .ride-tools span{flex-basis:100%;text-align:center;background:#faf8e9ed;color:#314839;border-radius:10px;padding:7px;font-size:12px}
 .ride-tools kbd{margin-right:6px}
+
+/* Enamel street signs frame the existing game controls. */
+.game-loc,.game-tools button,.planet-view,.ride-tools button{
+  background:#f5f5e9;color:#344950;border:1.5px solid #344950;
+  border-radius:5px 3px 6px 4px;box-shadow:2px 3px 0 #42585f;
+}
+.game-tools button{width:43px;height:43px;transform:rotate(-3deg)}
+.game-tools button+button{transform:rotate(3deg)}
+.game-tools svg{width:24px;height:24px;stroke-width:1.9}
+.game-tools button:hover,.planet-view:hover,.ride-tools button:hover{background:#ffe4a0}
+.game-tools button:active,.planet-view:active,.ride-tools button:active{translate:1px 2px;box-shadow:none}
+.planet-view{top:72px}
+@media(min-width:900px){
+  .game-tools{flex-direction:column;top:26px;right:27px;gap:14px}
+  .game-tools button{width:52px;height:52px}
+  .game-tools svg{width:30px;height:30px}
+  .planet-view{top:165px;right:27px}
+  .ride-tools{bottom:42px}
+}

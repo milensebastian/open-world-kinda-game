@@ -5,7 +5,7 @@ import {walkHeight,groundOffset} from './geography'
 import {person} from './characterArt'
 import {benches,lamps} from './planting'
 import {people} from './scenery'
-import {bicycle} from './bicycle'
+import {bicycle,wheelbase} from './bicycle'
 import {type Activity} from './poses'
 
 type Stop={x:number;z:number;action:Activity;seconds:number;facing:number}
@@ -162,9 +162,17 @@ export function residents(scene:T.Scene,lots:{x:number;z:number;w:number;d:numbe
       p.y=walkHeight(p.x,p.z)+groundOffset(p.x,p.z)
       const turn=Math.atan2(Math.sin(n.heading-n.root.rotation.y),Math.cos(n.heading-n.root.rotation.y))
       const angularLimit=(n.bike?3.8:5.4)*dt
-      n.root.rotation.y+=T.MathUtils.clamp(turn*(1-Math.exp(-dt*10)),-angularLimit,angularLimit)
+      const headingChange=T.MathUtils.clamp(turn*(1-Math.exp(-dt*10)),-angularLimit,angularLimit)
+      n.root.rotation.y+=headingChange
+      const steer=n.bike&&moved>.0001?T.MathUtils.clamp(Math.atan(wheelbase*headingChange/moved),-.61,.61):0
+      if(n.bike){
+        n.root.rotation.order='YXZ'
+        const speed=moved/Math.max(dt,.001)
+        const lean=-Math.atan(speed*speed*Math.tan(steer)/(9.81*wheelbase))
+        n.root.rotation.z=T.MathUtils.damp(n.root.rotation.z,lean,9,dt)
+      }
       if(!moved)n.velocity=T.MathUtils.damp(n.velocity,0,8,dt)
-      if(n.bike)n.gaitPhase+=moved*2.65
+      if(n.bike)n.gaitPhase-=moved*2.65
       n.poseDistance+=moved
       n.poseDt+=dt
       const far=p.distanceToSquared(player)>32**2
@@ -175,10 +183,10 @@ export function residents(scene:T.Scene,lots:{x:number;z:number;w:number;d:numbe
           const x=p.x+c*right+s*forward,z=p.z+c*forward-s*right
           return walkHeight(x,z)+groundOffset(x,z)-p.y
         }
-        n.animate(action,n.gaitPhase,n.poseDistance/Math.max(n.poseDt,.001),time*n.profile.tempo+i*1.67,n.poseDt,T.MathUtils.clamp(turn,-1,1),0,far?undefined:floor)
+        n.animate(action,n.gaitPhase,n.poseDistance/Math.max(n.poseDt,.001),time*n.profile.tempo+i*1.67,n.poseDt,T.MathUtils.clamp(turn,-1,1),0,far?undefined:floor,undefined,undefined,steer)
         n.poseDt=0;n.poseDistance=0
       }
-      if(n.bike){n.bike.group.position.copy(p);n.bike.group.rotation.y=n.root.rotation.y;n.bike.spin(moved,n.gaitPhase)}
+      if(n.bike){n.bike.group.position.copy(p);n.bike.group.quaternion.copy(n.root.quaternion);n.bike.spin(moved,n.gaitPhase,steer)}
     })
   }
   return {roster,tick,available:(i:number)=>!roster[i].inside&&!(chat>0&&(i===5||i===8))}

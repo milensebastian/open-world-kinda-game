@@ -29,9 +29,9 @@ export function wardrobe(p:Profile,head:T.Bone,chest:T.Bone){
   if(job==='player'||job==='photographer'||job==='reader'||job==='florist'){
     const pack=new T.Group()
     chest.add(pack)
-    pack.position.set(.033,-.085,.17)
-    pack.rotation.z=-.14
-    const fabric=job==='player'?'#dc673f':top
+    pack.position.set(job==='player'?.105:.033,-.085,.17)
+    pack.rotation.z=job==='player'?-.38:-.14
+    const fabric=job==='player'?'#54726b':top
     box(pack,ink,0,0,0,.335,.293,.141,.045)
     box(pack,fabric,0,.055,.062,.33,.177,.064,.028)
     box(pack,cream,.064,.052,.098,.095,.049,.008)
@@ -41,7 +41,11 @@ export function wardrobe(p:Profile,head:T.Bone,chest:T.Bone){
       box(pack,brass,s*.105,-.053,.094,.052,.032,.012)
       box(chest,ink,s*.115,.01,.083,.043,.19,.064,.015).rotation.x=-.65
     }
-    if(job==='player')return
+    if(job==='player'){
+      box(chest,'#374c4b',-.012,.007,.143,.043,.313,.039,.012).rotation.z=.72
+      box(pack,brass,-.107,.065,.096,.045,.028,.015)
+      return
+    }
   }
   const crown=new T.Group()
   head.add(crown)

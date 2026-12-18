@@ -19,6 +19,11 @@ export function waterLevel(x:number,z:number){
 export function villageRise(x:number,z:number){
   return 2.4*smooth(5,16,shoreDistance(x,z))
 }
+// Bend each avenue between the crossing and the outer junction.
+export function streetBend(distance:number){
+  const t=smooth(11,21,distance)-smooth(21,32,distance)
+  return t*.71
+}
 export function terrainHeight(x:number,z:number){
   const r=Math.hypot(x,z),a=Math.atan2(z,x),shore=shoreRadius(a)-r
   const hills=smooth(37,58,r)*(2.3+1.1*Math.sin(x*.15)+1.5*Math.cos(z*.17))
@@ -44,7 +49,9 @@ export function terrainHeight(x:number,z:number){
   // Ease the new commercial streets into the foothills at the town boundary.
   const terrace=Math.max(1-smooth(24,33,Math.abs(x)),smooth(31,40,x)*(1-smooth(21,30,Math.abs(z))))
   const grade=top+(2.31-top)*terrace*(1-smooth(53,62,r))
-  const land=grade+(seaLevel-2.6-grade)*smooth(7,-3,shore)
+  // A low crest on the north approach, falling away before the library.
+  const rise=1.22*(smooth(11,19,-z)-smooth(19,26,-z))*(1-smooth(2.7,4.6,Math.abs(x-streetBend(-z))))
+  const land=grade+rise+(seaLevel-2.6-grade)*smooth(7,-3,shore)
   const channel=smooth(-33,-41,x)*(1-smooth(1.38,4.15,Math.abs(z-creekZ(x))))
   return land+(Math.min(land,creekLevel(x)-1.52)-land)*channel
 }
@@ -128,9 +135,17 @@ export function groundOffset(x:number,z:number){
   if(bridgeAt(x,z))return .11
   const r=Math.hypot(x,z)
   if(r<10.22)return .215
-  if(r<36&&Math.min(Math.abs(x),Math.abs(z))<3.65)return .18
-  for(const b of bridges){
-    if(Math.abs(x-b.x)<b.width/2)return .025+.085*(1-smooth(b.half,b.half+.65,Math.abs(z-b.z)))
+  const a=Math.max(Math.abs(x),Math.abs(z)),taper=1-smooth(30,36,a)
+  const alongX=Math.abs(x)>Math.abs(z),lateral=alongX?z:x
+  const bay=alongX&&(x>0||lateral>0)?1-smooth(2.3,3.55,Math.abs(a-16.5)):0
+  const edge=1.06+1.51*taper+1.8*bay
+  const b=Math.abs(lateral-streetBend(a)*(alongX?.38:1))
+  if(a<36&&b<edge+(1.04-.68*bay)*taper){
+    const grade=b<edge?.174:.214
+    return grade+(.019-grade)*smooth(34,36,a)
   }
-  return .025
+  for(const b of bridges){
+    if(Math.abs(x-b.x)<b.width/2)return .006+.104*(1-smooth(b.half,b.half+.65,Math.abs(z-b.z)))
+  }
+  return .006
 }

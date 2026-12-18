@@ -99,8 +99,71 @@ for(const role of [0,1,2,3,12]){
 }
 console.log('All poses passed')
 
+// Measure the sole in world space through a curved walk, acceleration and
+// run. Include lateral hip sway, heading changes and an inclined surface.
+for(const fps of [30,60,120]){
+  const dt=1/fps,{root,animate}=person(0)
+  const shoes=['R','L'].map(side=>({
+    bone:root.getObjectByName('J_Bip_'+side+'_Foot'),
+    previous:new T.Vector3(),flat:false,contacts:0
+  }))
+  const q=new T.Quaternion(),sole=new T.Vector3(),up=new T.Vector3()
+  let worst=0
+  for(let i=0;i<6*fps;i++){
+    const t=i*dt,speed=t<4?Math.min(4.65,1.68+Math.max(0,t-2)*3):0
+    if(speed)root.rotation.y+=.63*dt
+    const c=Math.cos(root.rotation.y),s=Math.sin(root.rotation.y)
+    root.position.x+=speed*dt*s
+    root.position.z+=speed*dt*c
+    root.position.y=.06*root.position.z
+    animate(speed>2?'run':speed?'walk':'idle',0,speed,t,dt,0,0,(right,forward)=>.06*(forward*c-right*s))
+    for(const shoe of shoes){
+      shoe.bone.getWorldQuaternion(q)
+      up.set(0,1,0).applyQuaternion(q)
+      sole.set(0,-.127,-.07)
+      shoe.bone.localToWorld(sole)
+      const flat=up.y>.999999&&Math.abs(sole.y-.06*sole.z)<.01
+      if(t>4.6)assert(flat,'Both soles should settle on the slope')
+      if(flat&&shoe.flat&&((t>1&&t<4)||t>4.6)){
+        worst=Math.max(worst,sole.distanceTo(shoe.previous))
+        if(speed)shoe.contacts++
+      }
+      shoe.previous.copy(sole)
+      shoe.flat=flat
+    }
+  }
+  console.log('Foot plant',fps,worst,shoes.map(s=>s.contacts))
+  assert(shoes.every(s=>s.contacts>fps*.38))
+  assert(worst<.002)
+}
+
 // Verify stride timing against displacement, not just finite bone matrices.
-import {stepJump,approachVelocity} from '../src/motion'
+import {stepJump,approachVelocity,walkingGuide,followWalking} from '../src/motion'
+for(const fps of [30,60,120]){
+ const dt=1/fps
+ for(const [x,z,expected] of [[1,0,-Math.PI/2],[-1,0,Math.PI/2],[0,1,-Math.PI]]){
+   const guide=walkingGuide()
+   let yaw=0
+   for(let i=0;i<fps*2;i++){
+     const heading=guide.steer(x,z,yaw,dt,false)
+     assert(Math.abs(heading-expected)<1e-6)
+     yaw=followWalking(yaw,heading+Math.PI,dt)
+   }
+   assert(Math.abs(yaw-expected)<.001)
+   assert.equal(guide.steer(0,-1,yaw,dt,false),expected)
+ }
+ const guide=walkingGuide()
+ let yaw=0
+ for(let i=0;i<fps;i++){
+   const angle=guide.steer(1,-1,yaw,dt,false)
+   yaw=followWalking(yaw,angle+Math.PI,dt)
+ }
+ assert(Math.abs(guide.steer(0,-1,yaw,dt,false)+2.25)<1e-6)
+ assert.equal(guide.steer(0,-1,1,dt,true),1)
+ assert.equal(guide.steer(0,-1,1,dt,false),1)
+ assert(followWalking(Math.PI-.01,.01,dt)>Math.PI-.01)
+}
+console.log('Walking direction and automatic camera checks passed')
 import {ridingState} from '../src/cycleRide'
 for(const fps of [30,60,120]){
  const dt=1/fps
@@ -117,6 +180,13 @@ for(const fps of [30,60,120]){
  vel.set(4.65,0)
  approachVelocity(vel,-4,0,dt,true,false)
  assert(vel.x>4.55)
+ vel.set(4.65,0)
+ let brakingDistance=0
+ for(let i=0;i<fps*.4;i++){
+   approachVelocity(vel,0,0,dt,false,false)
+   brakingDistance+=vel.length()*dt
+ }
+ assert(vel.length()<.001&&brakingDistance<.62)
  const bike=ridingState()
  for(let i=0;i<2*fps;i++)bike.tick(dt,true,false,false,true)
  const before=bike.speed
@@ -197,3 +267,124 @@ for(const road of paths.slice(-countryRoutes.length)){
  }
 }
 console.log('Coastal road and shoulder checks passed')
+
+import {streetBend} from '../src/geography'
+for(const axis of [1,-1])for(const sign of [-1,1]){
+  let previous
+  for(let j=0;j<=520;j++){
+    const a=10.3+j*.05,offset=streetBend(a)*(axis===1?.38:1)
+    const x=axis===1?sign*a:offset,z=axis===1?offset:sign*a
+    const y=walkHeight(x,z)+groundOffset(x,z)
+    assert(!lots.some(b=>Math.abs(x-b.x)<b.w/2+.4&&Math.abs(z-b.z)<b.d/2+.4),'Blocked avenue')
+    if(previous!==undefined)assert(Math.abs(y-previous)<.035,'Unexpected road step')
+    previous=y
+  }
+}
+console.log('All four plaza approaches passed')
+
+// Moving around the sphere without looking around must leave the sky fixed
+// in view space. The two independent bird batches should keep animating.
+import {skyWeather} from '../src/skyWeather'
+import {swallows} from '../src/swallows'
+{
+ const skyScene=new T.Scene(),camera=new T.PerspectiveCamera(54,1.9,.1,2200)
+ const sky=skyWeather(skyScene),dome=skyScene.children.find(m=>m.renderOrder===-100)
+ const clouds=skyScene.getObjectByName('Globe clouds')
+ assert(clouds.isInstancedMesh&&!clouds.visible)
+ const fly=swallows(skyScene),[body,wing]=skyScene.children.slice(-2)
+ const east=new T.Vector3(1,0,0),up=new T.Vector3(0,1,0),south=new T.Vector3(0,0,1)
+ const reference=new T.Matrix4()
+ for(const angle of [0,.07,.53,1.7,2.81]){
+   east.set(Math.cos(angle),-Math.sin(angle),0)
+   up.set(Math.sin(angle),Math.cos(angle),0)
+   camera.position.copy(up).multiplyScalar(radius+5).addScaledVector(south,4)
+   camera.up.copy(up)
+   camera.lookAt(up.clone().multiplyScalar(radius+4))
+   camera.updateMatrixWorld()
+   assert.equal(sky(camera,false,east,up,south,angle*60),null)
+   dome.updateMatrixWorld()
+   const view=dome.matrixWorld.clone().premultiply(camera.matrixWorldInverse)
+   if(!angle)reference.copy(view)
+   assert(view.elements.every((n,i)=>Math.abs(n-reference.elements[i])<1e-8))
+ }
+ assert(!('time' in dome.material.uniforms))
+ assert.equal(sky(camera,true,east,up,south,0),clouds)
+ const start=clouds.quaternion.clone()
+ sky(camera,true,east,up,south,10)
+ assert(Math.abs(start.angleTo(clouds.quaternion)-Math.PI/30)<1e-6)
+ const paused=clouds.quaternion.clone()
+ sky(camera,true,east,up,south,10)
+ assert(paused.equals(clouds.quaternion))
+ assert(clouds.visible)
+ for(let i=0;i<clouds.count;i++){
+   const matrix=new T.Matrix4()
+   clouds.getMatrixAt(i,matrix)
+   assert(new T.Vector3().setFromMatrixPosition(matrix).length()>radius+11)
+ }
+ assert.equal(sky(camera,false,east,up,south,20),null)
+ assert(!clouds.visible)
+ fly(0)
+ const body0=new T.Matrix4(),wing0=new T.Matrix4()
+ body.getMatrixAt(0,body0);wing.getMatrixAt(0,wing0)
+ fly(.35)
+ const m=new T.Matrix4()
+ body.getMatrixAt(0,m);assert(!m.equals(body0))
+ wing.getMatrixAt(0,m);assert(!m.equals(wing0))
+ for(let i=0;i<body.count;i++){
+   body.getMatrixAt(i,m)
+   assert(new T.Vector3().setFromMatrixPosition(m).length()>radius+25)
+ }
+ console.log('Static sky and bird flight checks passed')
+}
+
+// Project each axle displacement onto the sideways axis of its tire.
+// Both must be zero, even with steering held through a sustained bend.
+import {bicycleArc} from '../src/cycleRide'
+import {wheelbase} from '../src/bicycle'
+for(const fps of [30,60,120]){
+ const dt=1/fps
+ for(const dir of [-1,1]){
+   const rider=ridingState()
+   let heading=.41
+   for(let i=0;i<fps*5;i++){
+     rider.tick(dt,true,false,false,true,dir)
+     const {dx,dz,turn}=bicycleArc(heading,rider.steer,rider.speed*dt)
+     assert(turn*dir>0&&rider.lean*dir<0)
+     assert(Math.abs(rider.speed**2*Math.tan(rider.steer)/wheelbase)<=6.301)
+     for(const side of [-1,1]){
+       const axle=side*wheelbase/2
+       const x=dx+axle*(Math.sin(heading+turn)-Math.sin(heading))
+       const z=dz+axle*(Math.cos(heading+turn)-Math.cos(heading))
+       const angle=heading+turn/2+(side>0?rider.steer:0)
+       assert(Math.abs(x*Math.cos(angle)-z*Math.sin(angle))<1e-8)
+     }
+     heading+=turn
+   }
+   for(let i=0;i<fps;i++)rider.tick(dt,false,false,false,false)
+   assert(Math.abs(rider.steer)<.0001&&Math.abs(rider.lean)<.001&&rider.cadence<.001)
+   for(let i=0;i<fps*3;i++)rider.tick(dt,false,true,false,false)
+   assert.equal(rider.speed,0)
+   rider.tick(dt,false,false,false,false)
+   rider.tick(dt,false,true,false,false)
+   assert(rider.speed<0)
+ }
+ const climb=ridingState(),descent=ridingState()
+ for(let i=0;i<fps;i++){
+   climb.tick(dt,true,false,false,false,0,.12)
+   descent.tick(dt,true,false,false,false,0,-.12)
+ }
+ assert(descent.speed>climb.speed)
+}
+const cyclist=person(0)
+for(let i=0;i<160;i++){
+ const phase=-i*Math.PI/30
+ cyclist.animate('ride',phase,3,i/60,1/60)
+ if(i<90)continue
+ for(const [side,name] of [[-1,'R'],[1,'L']]){
+   const foot=cyclist.root.getObjectByName('J_Bip_'+name+'_Foot')
+   const sole=foot.localToWorld(new T.Vector3(0,-.127,-.09))
+   const pedal=new T.Vector3(side*.138,.371+side*.15*Math.sin(phase),side*.15*Math.cos(phase))
+   assert(sole.distanceTo(pedal)<.004,'Shoe separated from pedal')
+ }
+}
+console.log('Bicycle tire contact, cornering, coasting, grades, pedal contact and braking passed')
