@@ -1,3 +1,4 @@
+import {terraceArea,terraceFloor,terraceBlocked} from './terraces'
 import {marketRow} from './geography'
 import {mosswood} from './countryPlan'
 import {celPaint,inkPass} from './ink'
@@ -74,7 +75,7 @@ export default function World(props:Props){
    player.root.rotation.x=player.root.rotation.z=0;setRiding(false);h=dy=jumpWindup=0;vx=vz=0
  }
  function useCycle(){
-   if(latest.current.paused||wide)return
+   if(latest.current.paused||wide||terraceFloor(p.x,p.z,p.y-h)!==undefined)return
    if(activeCycle){
      if(h>.02){announce('Land before getting off the bicycle.');return}
      let exit:T.Vector3|undefined
@@ -122,7 +123,7 @@ export default function World(props:Props){
    }
    p.set(x,walkHeight(x,spawnZ)+groundOffset(x,spawnZ),spawnZ);normalAt(x,spawnZ,upAxis)
    south.set(0,0,1).projectOnPlane(upAxis).normalize()
-   settling=false;settling=false;guide.reset();latest.current.onPosition([p.x,p.z]);yaw=n===0?.32:stops[n]===marketRow?1.48:cx===mosswood.x&&cz===mosswood.z?.13:0;player.root.rotation.y=Math.PI+yaw;h=dy=vx=vz=jumpWindup=0
+   settling=false;guide.reset();latest.current.onPosition([p.x,p.z]);yaw=n===0?.32:n===4?Math.PI:stops[n]===marketRow?1.48:cx===mosswood.x&&cz===mosswood.z?.13:0;player.root.rotation.y=Math.PI+yaw;h=dy=vx=vz=jumpWindup=0
    if(hasWarped)mode(false);hasWarped=true
  }
  travel.current=warp;warp(latest.current.district)
@@ -141,13 +142,13 @@ export default function World(props:Props){
      .addScaledVector(east,c*right+s*forward).addScaledVector(south,c*forward-s*right)
    toPlan(samplePoint.normalize(),samplePoint)
    const {x,z}=samplePoint
-   return walkHeight(x,z)+groundOffset(x,z)-p.y
+   return (terraceFloor(x,z,p.y-h)??(walkHeight(x,z)+groundOffset(x,z)))-p.y
  }
  function simulate(dt:number){
  clock+=dt
  const k=input.current,has=(...a:string[])=>a.some(c=>k.has(c));let x=Number(has('KeyD','ArrowRight'))-Number(has('KeyA','ArrowLeft')),z=Number(has('KeyS','ArrowDown'))-Number(has('KeyW','ArrowUp'));const speed=has('ShiftLeft','ShiftRight')?4.65:1.68,scale=speed/Math.max(1,Math.hypot(x,z));x*=scale;z*=scale
  const wet=onWater(p.x,p.z)
- const oldFloor=walkHeight(p.x,p.z)+groundOffset(p.x,p.z)
+ const oldFloor=terraceFloor(p.x,p.z,p.y-h)??(walkHeight(p.x,p.z)+groundOffset(p.x,p.z))
  let bikeTurn=0,rearTravel=0
  if(activeCycle){
    const steering=Number(has('KeyA','ArrowLeft'))-Number(has('KeyD','ArrowRight'))
@@ -172,6 +173,10 @@ export default function World(props:Props){
    step.copy(upAxis).multiplyScalar(radius+p.y).addScaledVector(east,across*dt).addScaledVector(south,along*dt).normalize()
    toPlan(step,candidate)
    function blocked(q:T.Vector3,clearance:number){
+     if(terraceArea(q.x,q.z)){
+       if(terraceBlocked(q.x,q.z,oldFloor,!!activeCycle))return true
+       if(terraceFloor(q.x,q.z,oldFloor)!==undefined)return false
+     }
      if(obstructed(q.x,q.z,clearance))return true
      if(h<1&&planting.trunks.some(t=>Math.hypot(q.x-t.x,q.z-t.z)<t.r+clearance))return true
      return !!activeCycle&&(onWater(q.x,q.z)||
@@ -199,7 +204,7 @@ export default function World(props:Props){
    }
  }
  transport(south,oldUp,upAxis,rotation);east.crossVectors(upAxis,south).normalize()
- const floor=walkHeight(p.x,p.z)+groundOffset(p.x,p.z)
+ const floor=terraceFloor(p.x,p.z,oldFloor)??(walkHeight(p.x,p.z)+groundOffset(p.x,p.z))
  // Wade along the bed until the water is deep enough for the swim pose.
  const swimming=waterLevel(p.x,p.z)-floor>=1.09
  const wasAirborne=h>.001
@@ -253,7 +258,7 @@ export default function World(props:Props){
    riddenBike.group.quaternion.copy(player.root.quaternion)
    riddenBike.spin(rearTravel,phase,ride.steer)
  }
- setNearCycle(!activeCycle&&!wide&&!!fleet.nearest(p.x,p.z))
+ setNearCycle(!activeCycle&&!wide&&terraceFloor(p.x,p.z,p.y-h)===undefined&&!!fleet.nearest(p.x,p.z))
  let best=0,bestD=Infinity;stops.forEach(([x,z],i)=>{const d=Math.hypot(p.x-x,p.z-z);if(d<bestD){bestD=d;best=i}});if(best!==district){district=best;latest.current.onDistrict(best)}
  town.tick(dt,clock,p,announce,speaker,activeCycle?.92:.4)
  }
@@ -289,6 +294,7 @@ export default function World(props:Props){
    for(let d=.6;d<=followDistance;d+=.45){
      nextUp.copy(upAxis).multiplyScalar(radius+p.y).addScaledVector(backward,d*Math.cos(pitch)).normalize()
      toPlan(nextUp,candidate)
+     if(p.y>=8.25&&terraceArea(candidate.x,candidate.z))continue
      if(lots.some(b=>Math.abs(candidate.x-b.x)<b.w*.5+.3&&Math.abs(candidate.z-b.z)<b.d*.5+.3)){arm=Math.max(1,d-.5);break}
    }
    dest.copy(focus).addScaledVector(backward,Math.cos(pitch)*arm).addScaledVector(upAxis,Math.sin(pitch)*arm)

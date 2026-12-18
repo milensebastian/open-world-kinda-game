@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {detailBatch} from './details'
 import {villageRise,streetBend,terrainHeight,groundOffset,nearTrail} from './geography'
-import {houses,type Footprint,type plantingPlan} from './planting'
+import {frontageYaw,houses,type Footprint,type plantingPlan} from './planting'
 
 const charcoal='#36474b',mint='#60b39d',ochre='#df9d45',paper='#eee8cd',steel='#748082'
 type Part=ReturnType<ReturnType<typeof detailBatch>['frame']>
@@ -116,7 +116,7 @@ export function streetCorners(scene:T.Scene,lots:Footprint[],plan:ReturnType<typ
   // Keep doors and garden paths clear. Village shops get a street-facing
   // cabinet or drinks machine, homes get shutters and numbered mail slots.
   for(const [i,[x,z,w,h,d,angle]] of houses.entries()){
-    const yaw=(angle??0)+(z>0?Math.PI:0)
+    const yaw=frontageYaw(x,z,angle)
     const c=Math.cos(yaw),s=Math.sin(yaw),out=d/2
     const outside=angle!==undefined
     const base=outside?terrainHeight(x,z)+.1:villageRise(x,z)
@@ -151,24 +151,15 @@ export function streetCorners(scene:T.Scene,lots:Footprint[],plan:ReturnType<typ
       if(!nearTrail(px,pz,2.53)&&(outside||Math.hypot(px,pz)>11)&&Math.abs(terrainHeight(px,pz)-base)<.36)
         fixture(px,pz,yaw,shop?0:1)
     }
-    if(outside&&!shop)continue
-    // Side walls face the cross streets. Add a recessed service bay,
-    // clerestory windows, a vent and a rain pipe at different heights.
+    if(outside)continue
     const wall=batch.frame(x+c*side*w*.5,base,z-s*side*w*.5,yaw+side*Math.PI/2)
     const length=d*.67,plaster=['#b6b59e','#a2aaa3','#b8ad96','#b1baaa'][i%4]
-    const top=Math.min(h*(outside?1.9:1)-.42,5.94)
     if(i>3){
       wall(0,1.47,.013,d*.98,3.23,.14,plaster)
       wall(-.29,1.18,.098,length,2.37,.078,steel)
       for(let k=0;k<9;k++)wall(-.29,.16+k*.255,.15,length-.135,.233,.041,'#a4ada4')
       wall(-.29,2.49,.213,length+.21,.139,.45,trim)
     }
-    wall(0,top-.61,.025,d*.94,1.38,.12,plaster)
-    wall(-.2,top-.6,.109,length,.81,.075,charcoal)
-    for(let k=0;k<4;k++)wall((k-1.5)*length*.25-.2,top-.6,.162,length*.25-.094,.69,.044,'#779395')
-    wall(0,top+.133,.11,d,.18,.32,trim)
-    wall(d*.438,top*.51,.184,.083,top+.27,.085,steel)
-    for(let j=0;j<3;j++)wall(d*.438,.71+j*1.94,.18,.14,.071,.12,charcoal)
   }
   batch.flush()
 }

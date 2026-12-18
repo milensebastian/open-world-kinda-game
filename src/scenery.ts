@@ -1,3 +1,4 @@
+import {botanicPark,parkFlowers} from './botanicPark'
 import {wildflowers,type Bloom} from './details'
 import {streets} from './streets'
 import {city} from './city'
@@ -6,7 +7,7 @@ import * as T from 'three'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { atmosphere, plaza } from './paint'
 import { landscape } from './landscape'
-import {houses,benches,lamps,plantingPlan} from './planting'
+import {frontageYaw,houses,benches,lamps,plantingPlan} from './planting'
 import {terrainHeight,villageRise,arrivalClearing,nearTrail} from './geography'
 import {woodland} from './woodland'
 import {architecture} from './architecture'
@@ -30,33 +31,10 @@ export function scenery(scene:T.Scene){
  plaza(scene)
  city(scene,lots)
  streets(scene,lots,planting)
- for(const [i,[x,z,w,h,d,angle]] of houses.entries()){
+ for(const [x,z,w,,d,angle] of houses){
    if(angle!==undefined)continue
    base=villageRise(x,z)
-   box(x,-1,z,w+.22,2.1,d+.22,'#818c97')
-   const front=z-Math.sign(z)*(d/2+.08)
-   const face=z<0?1:-1
-   box(x,h-.28,z,w*.91,.25,d*.89,'#596768')
-   box(x,h-.72,z,w*.77,.87,d*.75,'#84938c')
-   for(let level=4.55;level<h-1.8;level+=3.3){
-     const bx=x+Math.cos(level+i)*w*.16
-     box(bx,level,front,w*.6,.15,1.62,'#57616a')
-     for(const s of [-1,1])box(bx+s*w*.23,level-.17,front,.12,.25,.95,'#384654')
-   }
-   const pipe=x+w*.46
-   cyl(pipe,1.41,front+face*.11,.052,.052,2.82,'#475859',8)
-   for(const level of [.43,1.76,2.54])box(pipe,level,front+face*.08,.16,.06,.19,'#28394a')
-   const panel=x-w*.44
-   box(panel,1.38,front+face*.13,.48,.73,.18,'#43565a')
-   box(panel,1.38,front+face*.24,.426,.67,.052,i%2?'#da8541':'#419094')
-   for(let row=0;row<3;row++)box(panel,1.21+row*.065,front+face*.275,.28,.026,.015,'#233748')
-   box(panel,1.57,front+face*.275,.23,.11,.013,'#fff3cc')
-   box(x,2.95,front,w,.16,.86,'#28394a')
-   for(const side of [-1,1]){
-     box(x+side*w*.323,1.52,front,w*.32,2.62,.09,'#385569')
-     for(const off of [-.16,0,.16])box(x+side*w*.323+w*off,1.52,front,.065,2.65,.12,'#a6b9bc')
-     box(x+side*w*.323,2.79,front+.08,w*.31,.048,.14,'#ffdea1')
-   }
+   add(new T.BoxGeometry(w+.22,2.1,d+.22),'#818c97',x,-1,z,0,frontageYaw(x,z))
  }
  function tree(x:number,z:number,s:number,blossom=false){
    if(!planting.tree(x,z,2.7*s))return
@@ -64,12 +42,9 @@ export function scenery(scene:T.Scene){
  }
  base=villageRise(0,0)
  cyl(0,.33,0,2.1,2.35,.58,'#b3a88f',32);cyl(0,.64,0,2.06,2.06,.07,'#7ebfc3',32);cyl(0,1.1,0,.28,.48,.9,'#d6c9ae');cyl(0,1.7,0,.99,.34,.4,'#e5d3b1');cyl(0,1.98,0,.085,.17,.75,'#abdcd9');ball(0,2.33,0,.12,.17,.12,'#d8ede6')
- base=villageRise(-27,6)
- cyl(-27,.05,6,3.1,3.1,.08,'#72a9a4',32);for(let i=0;i<55;i++){const x=-27+rand()*11-5.5,z=2+rand()*8;ball(x,.23,z,.15,.24,.15,['#dfaa6c','#d99591','#c391b2'][i%3])}
+ botanicPark(scene,lots)
  function sign(label:string,x:number,y:number,z:number,width:number,base:string){
  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=96;const ctx=canvas.getContext('2d')!;ctx.fillStyle=base;ctx.fillRect(0,0,512,96);ctx.strokeStyle='#e4d7ad';ctx.lineWidth=3;ctx.strokeRect(6,6,500,84);ctx.font='bold 42px Arial';ctx.fillStyle='#fff4d5';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label,256,49,476);const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;const mat=new T.MeshBasicMaterial({map:texture,side:T.DoubleSide});const board=new T.Mesh(new T.PlaneGeometry(width,width*96/512),mat);board.position.set(x,y+villageRise(x,z),z);scene.add(board)}
- sign('SORA  /  BAKERY',-8,3.7,-6.27,4.6,'#c34f38');sign('NAMI  CYCLES',7,3.6,-7.27,4.9,'#126479')
- sign('EAST EXCHANGE',24,3.5,-3.27,5.8,'#365659');sign('SOUTH WORKS',7,4.2,25.25,5.6,'#804e34');sign('Campus Library',-6,4.1,-25.75,5.3,'#54646e');sign('Botanical House',-29,3,-4.26,4.6,'#5a6b41')
  // Utility lines terminate at the existing street lights, keeping routes clear.
  base=0
  for(const [x,z] of lamps){
@@ -100,7 +75,7 @@ export function scenery(scene:T.Scene){
    ball(x,.839,z,.15,.087,.09,'#d7a364');box(x,.918,z,.085,.011,.028,'#efcf95')}
  sign('OVEN WARM  •  DAILY LOAVES',-6.95,.59,-4.68,1.59,'#965f47')
  sign('Cycle repairs  ·  East lane',9,1.65,-7.41,1.44,'#5e7973')
- sign('Pressed flowers  /  Fridays',-8.99,1.87,-6.43,1.14,'#a97868')
+
  // Screen-printed notice outside the bakery.
  const poster=document.createElement('canvas');poster.width=192;poster.height=256
  const ink=poster.getContext('2d')!
@@ -109,10 +84,10 @@ export function scenery(scene:T.Scene){
  ink.fillStyle='#ab744c';ink.beginPath();ink.ellipse(96,125,64,31,-.35,0,Math.PI*2);ink.fill()
  ink.strokeStyle='#f4dca6';ink.lineWidth=6
  for(let i=0;i<3;i++){ink.beginPath();ink.moveTo(65+i*22,116-i*6);ink.quadraticCurveTo(75+i*22,128-i*6,73+i*22,141-i*6);ink.stroke()}
- ink.font='bold 15px Georgia';ink.fillStyle='#505e4c';ink.fillText('FRESH FROM THE OVEN',96,199);ink.fillText('ORIGIN SQUARE',96,224)
+ ink.font='bold 15px Georgia';ink.fillStyle='#505e4c';ink.fillText('FRESH FROM THE OVEN',96,199);ink.fillText('CENTRAL PLAZA',96,224)
  const paper=new T.CanvasTexture(poster);paper.colorSpace=T.SRGBColorSpace
  const notice=new T.Mesh(new T.PlaneGeometry(.63,.84),new T.MeshBasicMaterial({map:paper}))
- notice.position.set(-6.82,1.63+villageRise(-8,-9),-6.43);scene.add(notice)
+ notice.position.set(-6.82,1.63+villageRise(-8,-9),-6.34);scene.add(notice)
  // Reading terrace and colonnade outside the campus library.
  base=villageRise(-6,-29)
  box(-6,.17,-24.5,7.7,.32,2.7,'#d3c29e');for(const x of [-9,-7,-5,-3]){cyl(x,1.7,-23.6,.15,.22,3.2,'#e4d6b4');cyl(x,3.33,-23.6,.28,.28,.2,'#cfbc97')}box(-6,3.54,-24.3,7.5,.35,2.5,'#b7a783')
@@ -126,9 +101,6 @@ export function scenery(scene:T.Scene){
    }
    for(let j=0;j<4;j++)building.pane(29.4+side*1.21,base+1.46,-5.8+(j-1.5)*.90,.82,2.36,side*Math.PI/2)
  }
- // Trellised garden entrance with climbing roses and a lakeside path.
- base=villageRise(-27,1)
- for(const x of [-29,-25]){cyl(x,1.6,1,.12,.16,3.2,'#89734c');for(let i=0;i<8;i++)ball(x+Math.sin(i)*.25,.5+i*.36,1,.32,.32,.28,i%3?'#698353':'#ce9491')}box(-27,3.25,1,4.5,.2,.55,'#957e53');for(let i=0;i<10;i++){ball(-29+i*.43,3.3+Math.sin(i)*.12,1,.36,.24,.4,i%3?'#78935e':'#d5a0a1')}
  // Thin overflow streams, separate limestone lips and concentric water highlights.
  base=villageRise(0,0)
  for(const [radius,y] of [[2.13,.65],[1.01,1.87],[.44,1.15]]){
@@ -144,12 +116,21 @@ export function scenery(scene:T.Scene){
  for(let i=0;i<80;i++){const x=rand()*96-48,z=rand()*96-48
    if(!arrivalClearing(x,z)&&Math.hypot(x,z)<33&&!nearTrail(x,z,2.4)&&Math.abs(x)>7&&Math.abs(z)>7&&Math.hypot(x,z)>15&&!lots.some(b=>Math.abs(x-b.x)<b.w/2+2&&Math.abs(z-b.z)<b.d/2+2))tree(x,z,.74+rand()*.56,i%11===0)}
  base=undefined
- const blooms:Bloom[]=[]
+ const blooms:Bloom[]=parkFlowers()
  // Curved flower borders and weathered stones around the outer lawn.
  for(let i=0;i<290;i++){const a=rand()*6.28,r=11.2+rand()*2.9,x=Math.sin(a)*r,z=Math.cos(a)*r
    if(!planting.free(x,z,.23)||Math.abs(x)<3.5||Math.abs(z)<3.5||lots.some(b=>Math.abs(x-b.x)<b.w/2+.2&&Math.abs(z-b.z)<b.d/2+.2))continue
    if(i%6===0)ball(x,.11,z,.22+rand()*.24,.18,.26,'#a9ab95')
    else blooms.push({x,y:terrainHeight(x,z),z,s:.21,color:['#fff0dc','#ff8375','#ffcd43'][i%3]})}
+ // Keep the old town flower patches off paving, paths and storefronts.
+ for(const [cx,cz] of [[-23,21],[-21,25],[-10,-5.8],[9,-7.1]]){
+   for(let i=0;i<90;i++){
+     const a=rand()*Math.PI*2,r=Math.sqrt(rand())*1.45
+     const x=cx+Math.cos(a)*r,z=cz+Math.sin(a)*r
+     if(!planting.free(x,z,.24)||nearTrail(x,z,1.5)||Math.hypot(x,z)<10.5)continue
+     blooms.push({x,y:terrainHeight(x,z),z,s:.17+rand()*.082,color:['#e6ae79','#bc8fa9','#e9c772','#a7b9d0'][i%4]})
+   }
+ }
  wildflowers(scene,blooms)
  // Tapered cypresses mark the avenue toward the campus.
  for(const side of [-1,1])for(let j=0;j<9;j++){

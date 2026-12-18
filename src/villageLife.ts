@@ -25,7 +25,7 @@ export function villageLife(scene:T.Scene,trees:{x:number;z:number;r:number}[],o
  // Leaves, moths and garden lights use small local populations.
  const leaves=instances(new T.IcosahedronGeometry(1,0),new T.MeshLambertMaterial(),24)
  const wings=instances(new T.CircleGeometry(1,7),new T.MeshBasicMaterial({side:T.DoubleSide}),20)
- const habitat=[[oak?.x??-27,oak?.z??4],[-24,23],[-8,-5],[7,-7]]
+ const habitat=[[oak?.x??-27,oak?.z??9.7],[-24,23],[-8,-5],[7,-7]]
  const seeds=Array.from({length:48},()=>rand()*31)
  for(let i=0;i<24;i++)leaves.setColorAt(i,new T.Color(i%3?'#b99659':'#c88357'))
  for(let i=0;i<20;i++)wings.setColorAt(i,new T.Color(['#dfae50','#bb95b8','#f1c788','#8dbfbc'][Math.floor(i/2)%4]))
@@ -53,19 +53,14 @@ export function villageLife(scene:T.Scene,trees:{x:number;z:number;r:number}[],o
  const silhouette=new T.Group();silhouette.position.copy(windowGlow.position);silhouette.position.z+=.009
  const ink=new T.MeshBasicMaterial({color:'#947b61'})
  for(const [y,w,h] of [[-.35,.19,.28],[-.025,.114,.133]]){const shape=new T.Mesh(new T.SphereGeometry(1,10,7),ink);shape.position.y=y;shape.scale.set(w,h,.016);silhouette.add(shape)}scene.add(silhouette)
- // Ivy and hanging wisteria frame the two shop porches. Small petals are
- // batched with the garden flower beds, preserving open walking lanes.
- const petals=instances(new T.IcosahedronGeometry(1,0),new T.MeshLambertMaterial(),920)
+ // Only the hanging wisteria uses detached petals.
+ const petals=instances(new T.IcosahedronGeometry(1,0),new T.MeshLambertMaterial(),285)
  let n=0
- for(const [x,z,w,y] of [[-8,-6.28,5.5,4.55],[7,-7.28,5.4,4.03],[-29,-4.28,4.4,3.22]]){
-   for(let i=0;i<95;i++){const t=rand(),xx=x+(t-.5)*w,hang=(i%8)*.091*(.4+Math.pow(Math.sin(t*13),2))
+ for(const [x,z,w,y] of [[-8,-6.28,5.5,4.55],[7,-7.28,5.4,4.64],[-29,-4.28,4.4,4.56]]){
+   for(let i=0;i<95;i++){const t=rand(),xx=x+(t-.5)*w,hang=(i%8)*.069*(.4+Math.pow(Math.sin(t*13),2))
      put(petals,n,xx,villageRise(x,z-2.5)+y-hang+rand()*.14,z+rand()*.14,.11,.15,.082,0,rand()*4,rand())
      petals.setColorAt(n++,new T.Color(i%8<4?['#638258','#759456','#858f64'][i%3]:['#b297bb','#c9aaca','#a08aaf'][i%3]))
    }
- }
- for(let i=0;i<635;i++){const [cx,cz]=[[-29,7],[-30,5],[-23,21],[-21,25],[-10,-5.8],[9,-7.1]][i%6],a=rand()*6.28,r=Math.sqrt(rand())*1.45,x=cx+Math.cos(a)*r,z=cz+Math.sin(a)*r
-   put(petals,n,x,terrainHeight(x,z)+.18+rand()*.16,z,.065+rand()*.06,.09,.075)
-   petals.setColorAt(n++,new T.Color(['#e6ae79','#bc8fa9','#e9c772','#a7b9d0','#81995e'][i%5]))
  }
  petals.computeBoundingSphere();petals.frustumCulled=true
  // A carved, scalloped fountain bowl with a limestone finial.

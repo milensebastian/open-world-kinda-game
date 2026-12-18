@@ -1,3 +1,5 @@
+import {botanicPark,parkFlowers} from '../src/botanicPark'
+import {terraceFloor,terraceBlocked,terraceArea,roofSite,roofHeight} from '../src/terraces'
 import {streets} from '../src/streets'
 import {townStreets} from '../src/geography'
 import {houses,countryHomes,firstNewShop,plantingPlan} from '../src/planting'
@@ -47,6 +49,48 @@ streets(scene,lots,plantingPlan())
 delete globalThis.document
 assert(labels.includes('MOSSWOOD')&&labels.includes('CEDAR COFFEE'))
 assert(lots.length>originalLots+30)
+assert(labels.includes('SORA BAKERY')&&labels.includes('NAMI CYCLES')&&labels.includes('PINE LODGE'))
+assert.equal(houses.filter(([x,z])=>roofSite(x,z)).length,3)
+{
+  const points=[[1.8,-44],[1.8,-52.25],[17.4,-52.25],[17.4,-49],[4,-49]]
+  const route=[...points,...points.slice(0,-1).reverse()]
+  let floor=terrainHeight(1.8,-44)+.006
+  for(let j=1;j<route.length;j++){
+    const [ax,az]=route[j-1],[bx,bz]=route[j]
+    for(let k=0;k<=400;k++){
+      const x=ax+(bx-ax)*k/400,z=az+(bz-az)*k/400
+      if(terraceArea(x,z))assert(!terraceBlocked(x,z,floor,false),'Blocked route at '+[x,z,floor])
+      const deck=terraceFloor(x,z,floor)
+      if(deck===undefined)assert(!lots.some(b=>Math.abs(x-b.x)<b.w/2+.33&&Math.abs(z-b.z)<b.d/2+.33),'Obstruction at '+[x,z])
+      const next=deck??terrainHeight(x,z)+.006
+      assert(Math.abs(floor-next)<.21)
+      floor=next
+    }
+    if(j===4)assert.equal(floor,villageRise(4,-49)+roofHeight)
+  }
+  assert(terraceBlocked(6.38,-52.25,floor,true))
+  assert(terraceBlocked(12,-52.25,floor,false))
+  assert.equal(terraceFloor(8.55,-49,floor),undefined)
+  assert.equal(terraceFloor(8.55,-49,9),9)
+  assert(terraceBlocked(8.55,-48,9,false))
+  console.log('Market passage, stair climb, roof bridges and return route passed')
+}
+{
+  const beds=parkFlowers(),parkLots=[]
+  botanicPark(new T.Scene(),parkLots)
+  assert(beds.length>150)
+  for(const f of beds){
+    assert(f.z>4.6&&Math.hypot(f.x+27,f.z-9.7)>2.72)
+    assert(Math.abs(f.x+27)>1.1||f.z>9.7)
+    assert.equal(f.y,terrainHeight(f.x,f.z))
+  }
+  assert(parkLots.every(b=>b.z-b.d/2>4.5))
+  for(let i=0;i<=134;i++){
+    const z=i*.05
+    assert.deepEqual([...lots,...parkLots].filter(b=>Math.abs(b.x+27)<b.w/2+.42&&Math.abs(b.z-z)<b.d/2+.42),[],String(z))
+  }
+  console.log('Park entrance, sidewalk and planting checks passed',beds.length,'flowers')
+}
 console.log('Town checks passed',labels.length,'sign faces',lots.length-originalLots,'props')
 await loadPeople()
 const town=residents(scene,lots)

@@ -3,7 +3,10 @@ import {toGlobe} from './planet'
 
 // All details use local coordinates in a facade or vehicle frame.
 export function detailBatch(scene:T.Scene){
-  const shapes=[new T.BoxGeometry(),new T.CylinderGeometry(.5,.5,1,16).rotateZ(Math.PI/2),new T.IcosahedronGeometry(.5,0),new T.CylinderGeometry(.5,.5,1,24).rotateX(Math.PI/2),new T.CylinderGeometry(.11,.5,1,8)]
+  const profile=new T.Shape()
+  profile.moveTo(-.5,0);profile.lineTo(.5,0);profile.lineTo(0,1);profile.closePath()
+  const gable=new T.ExtrudeGeometry(profile,{depth:1,bevelEnabled:false}).translate(0,0,-.5)
+  const shapes=[new T.BoxGeometry(),new T.CylinderGeometry(.5,.5,1,16).rotateZ(Math.PI/2),new T.IcosahedronGeometry(.5,0),new T.CylinderGeometry(.5,.5,1,24).rotateX(Math.PI/2),new T.CylinderGeometry(.11,.5,1,8),gable]
   const items=shapes.map(()=>[] as {matrix:T.Matrix4;color:string}[])
   const part=new T.Object3D(),base=new T.Matrix4()
   function frame(x:number,y:number,z:number,yaw:number){

@@ -2,7 +2,7 @@ import * as T from 'three'
 import {streetCorners} from './corners'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {detailBatch} from './details'
-import {firstNewShop,houses,type Footprint,type plantingPlan} from './planting'
+import {frontageYaw,countryHomes,firstNewShop,houses,type Footprint,type plantingPlan} from './planting'
 import {arrivalClearing,nearTrail,terrainHeight,villageRise} from './geography'
 import {countryPlaces,countryRoutes,mosswood} from './countryPlan'
 import {seeded} from './paint'
@@ -17,22 +17,44 @@ const ink='#273a40',wood='#865537',oak='#c68c55',cream='#ffe9ba'
 // One shared sign atlas and one merged mesh for all districts.
 function signPainter(scene:T.Scene){
   const canvas=document.createElement('canvas')
-  canvas.width=2048;canvas.height=2560
+  canvas.width=4096;canvas.height=2304
   const ctx=canvas.getContext('2d')!,planes:T.PlaneGeometry[]=[]
-  function board(label:string,x:number,y:number,z:number,yaw:number,w:number,color:string){
-    const col=planes.length%4,row=Math.floor(planes.length/4)
-    if(row>=20)throw new Error('Sign atlas full')
+  function board(label:string,x:number,y:number,z:number,yaw:number,w:number,color:string,illustrate=false){
+    const col=planes.length%8,row=Math.floor(planes.length/8)
+    if(row>=18)throw new Error('Sign atlas full')
     ctx.save();ctx.translate(col*512,row*128)
     ctx.fillStyle=ink;ctx.fillRect(0,0,512,128)
     ctx.fillStyle=color;ctx.fillRect(6,6,500,116)
     ctx.lineWidth=3;ctx.strokeStyle=cream;ctx.strokeRect(14,14,484,100)
     ctx.fillStyle=cream;ctx.textAlign='center';ctx.textBaseline='middle'
     ctx.font='800 56px "Trebuchet MS",sans-serif'
-    ctx.fillText(label.toUpperCase(),256,67,427)
+    if(illustrate){
+      ctx.save();ctx.translate(77,64);ctx.strokeStyle=cream;ctx.lineWidth=5
+      const oval=(x:number,y:number,w:number,h:number)=>{ctx.beginPath();ctx.ellipse(x,y,w,h,0,0,Math.PI*2);ctx.stroke()}
+      if(/cycle/i.test(label)){
+        for(const s of [-1,1])oval(21*s,9,15,15)
+        ctx.beginPath();ctx.moveTo(-21,9);ctx.lineTo(-7,-15);ctx.lineTo(12,-15);ctx.lineTo(21,9);ctx.lineTo(-21,9);ctx.stroke()
+      }else if(/bakery|loaf/i.test(label)){
+        oval(0,0,34,21)
+        for(const x of [-14,0,14]){ctx.beginPath();ctx.moveTo(x+5,-12);ctx.lineTo(x-4,3);ctx.stroke()}
+      }else if(/fish|catch|harbor|pier/i.test(label)){
+        oval(-6,0,23,16);oval(-16,-3,2,2)
+        ctx.beginPath();ctx.moveTo(17,0);ctx.lineTo(32,-15);ctx.lineTo(32,15);ctx.closePath();ctx.stroke()
+      }else if(/tea|coffee|kitchen|café/i.test(label)){
+        ctx.strokeRect(-23,-6,39,26);oval(24,4,8,8)
+        for(const x of [-13,0,13]){ctx.beginPath();ctx.moveTo(x,-12);ctx.quadraticCurveTo(x-7,-19,x,-26);ctx.stroke()}
+      }else{
+        oval(0,0,32,32)
+        ctx.beginPath();ctx.moveTo(-27,13);ctx.lineTo(-7,-17);ctx.lineTo(8,6);ctx.lineTo(16,-5);ctx.lineTo(27,13);ctx.closePath();ctx.stroke()
+      }
+      ctx.restore()
+      ctx.font=/bakery|café|books|inn/i.test(label)?'bold 53px Georgia':'800 50px Trebuchet MS, sans-serif'
+    }
+    ctx.fillText(label.toUpperCase(),illustrate?302:256,67,illustrate?348:427)
     for(const dx of [29,483]){ctx.beginPath();ctx.arc(dx,64,5,0,Math.PI*2);ctx.fill()}
     ctx.restore()
     const g=new T.PlaneGeometry(w,w/4),uv=g.attributes.uv
-    for(let i=0;i<uv.count;i++)uv.setXY(i,(col*512+2+uv.getX(i)*508)/2048,1-(row*128+126-uv.getY(i)*124)/2560)
+    for(let i=0;i<uv.count;i++)uv.setXY(i,(col*512+2+uv.getX(i)*508)/4096,1-(row*128+126-uv.getY(i)*124)/2304)
     g.rotateY(yaw);g.translate(x,y,z);planes.push(g)
   }
   function finish(){
@@ -50,19 +72,63 @@ export function streets(scene:T.Scene,lots:Footprint[],planting:ReturnType<typeo
   const reserve=(x:number,z:number,w:number,d:number)=>{
     lots.push({x,z,w,d});planting.reserve(x,z,w+.32,d+.32)
   }
+  const plaza=['Sora Bakery','Nami Cycles','Azalea Café','Bay Corner Mart','East Exchange','Port Offices','Sunset Tower','South Works','Campus Library','Hilltop Tea','Botanical House','Indigo Press','Wave Radio','Sky Offices','Marine Supply','Amber Cinema','Garden Books','Shell Studio','Juniper Inn','Ocean Tower','Beacon House']
+  const villages={coast:['Pier Kitchen','Fish Market','Harbor Supply'],lake:['Reed Café','Lake House','Boat Hire'],farm:['Farm Stand','Honey & Tea','Orchard Deli'],forest:['Pine Lodge','Trail Café','Cedar Supply']}
+  let home=0
+  for(const [i,[x,z,w,,d,a]] of houses.slice(0,firstNewShop).entries()){
+    const place=a===undefined?null:countryPlaces[countryHomes[home++].place]
+    if(place&&i%4!==0)continue
+    const yaw=frontageYaw(x,z,a),out=d/2+.19
+    const label=place?villages[place.theme][i%3]:plaza[i]
+    const y=place?terrainHeight(x,z)+.1:villageRise(x,z)
+    board(label,x+Math.sin(yaw)*out,y+3.52,z+Math.cos(yaw)*out,yaw,Math.min(4,w*.76),colors[i%5],true)
+  }
+  // A covered pedestrian cut-through leads to a small courtyard on the
+  // service side of the market. Keep a two-metre opening between posts.
+  for(const side of [-1,1]){
+    const z=side*47.1,y=villageRise(1.8,z),gate=batch.frame(1.8,y,z,0)
+    for(const u of [.64,2.96]){
+      reserve(u,z,.145,.145)
+      gate(u-1.8,1.55,0,.145,3.27,.145,wood)
+      gate(u-1.8,2.21,0,.31,.41,.31,'#efb562',2)
+    }
+    gate(0,3.12,0,2.97,.16,.72,ink)
+    gate(0,2.75,0,2.22,.61,.14,wood)
+    board(side<0?'Roof garden ↑':'Sun Court ↑',1.8,y+2.75,z-side*.085,side<0?0:Math.PI,2.17,'#346354')
+    for(let j=0;j<10;j++){
+      const v=side*(.4+j*.51)
+      gate(0,terrainHeight(1.8,z+v)-y+.055,v,1.51,.099,.475,j%2?'#b6b19c':'#bfc2ac')
+    }
+    for(let j=0;j<8;j++){
+      const x=1.8+j*.58,cz=side*52.32
+      gate(x-1.8,terrainHeight(x,cz)-y+.055,cz-z,.555,.098,1.58,'#bcbca7')
+    }
+    const garden=batch.frame(3.6,terrainHeight(3.6,side*53.63),side*53.63,0)
+    reserve(3.6,side*53.63,4.4,.64)
+    garden(0,.17,0,4.4,.5,.6,'#b67858')
+    for(let j=-6;j<=6;j++){
+      garden(j*.32,.51,0,.61,.59,.58,j%2?'#689161':'#4d8066',2)
+      garden(j*.32,.75,.05,.19,.21,.23,j%2?'#ffd482':'#e59589',2)
+    }
+    garden(0,.38,-side*.32,1.74,.104,.34,wood)
+  }
+  board('← Garden steps',5.26,3.95,-51.19,Math.PI,1.94,'#356458')
+  board('Sunset lookout',5.6,10.52,-50.91,0,2.16,'#a14b3b')
+  const lookout=batch.frame(5.6,9,-50.96,0)
+  for(const x of [-.81,.81])lookout(x,.89,0,.06,1.79,.06,wood)
   for(const [i,[x,z,w,,d]] of houses.slice(firstNewShop).entries()){
-    const face=z<0?1:-1,yaw=z<0?0:Math.PI,y=villageRise(x,z),front=z+face*d/2
-    const part=batch.frame(x,y,front,yaw),accent=colors[i%colors.length]
+    const yaw=frontageYaw(x,z),c=Math.cos(yaw),s=Math.sin(yaw),y=villageRise(x,z),front=z+c*d/2,fx=x+s*d/2
+    const part=batch.frame(fx,y,front,yaw),accent=colors[i%colors.length]
     part(0,3.69,.22,w*.87,1.1,.34,ink)
-    board(shops[i%shops.length],x,y+3.69,front+face*.405,yaw,w*.85,accent)
+    board(shops[i%shops.length],fx+s*.405,y+3.69,front+c*.405,yaw,w*.85,accent,true)
     for(const dx of [-1.58,1.58]){
       part(dx,4.38,.19,.065,.40,.08,ink)
       part(dx,4.56,.36,.07,.08,.5,ink)
       part(dx,4.47,.59,.29,.11,.21,cream)
     }
     const market=/Market|Fruit|Deli|Goods/.test(shops[i%shops.length])
-    const offset=(firstNewShop+i)%4===2?-face*1.28:-1.28
-    const spot=x+offset*face,sz=front+face*.63
+    const offset=(firstNewShop+i)%4===2?Math.sign(-z)*1.28:-1.28
+    const spot=fx+offset*c+s*.63,sz=front+c*.63-offset*s
     if(nearTrail(spot,sz,2.25)||lots.some(b=>Math.abs(spot-b.x)<b.w/2+.55&&Math.abs(sz-b.z)<b.d/2+.34))continue
     if(market){
       reserve(spot,sz,1.05,.6)
