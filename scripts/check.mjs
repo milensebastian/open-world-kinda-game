@@ -22,6 +22,32 @@ globalThis.ProgressEvent=class {}
 const nativeFetch=globalThis.fetch
 globalThis.fetch=async req=>req.url?.startsWith('http://local/')?new Response(await readFile('public/'+req.url.slice(13))):nativeFetch(req)
 T.DefaultLoadingManager.setURLModifier(url=>url.startsWith('/')?'http://local'+url:url)
+import {townHouse,villageHouse} from '../src/frontages'
+import {frontageYaw} from '../src/planting'
+// Inspect the painted box faces in local coordinates, before globe projection.
+for(const [index,[x,z,w,h,d,a]] of houses.entries()){
+  const yaw=frontageYaw(x,z,a),boxes=[]
+  const frame=(_x,_y,_z,angle)=>(u,v,t,width,height,depth,color,shape=0,roll=0)=>{
+    if(shape||roll)return
+    const s=Math.round(Math.sin(angle-yaw))
+    const center=s?[s*t,v,-s*u]:[u,v,t]
+    const size=s?[depth,height,width]:[width,height,depth]
+    for(const b of boxes){
+      if(color===b.color)continue
+      for(let axis=0;axis<3;axis++){
+        const gap=Math.abs(center[axis]-b.center[axis])
+        if(Math.abs(gap-Math.abs(size[axis]-b.size[axis])/2)>1e-6)continue
+        if(center.every((n,k)=>k===axis||(size[k]+b.size[k])/2-Math.abs(n-b.center[k])>1e-5)){
+          assert.fail('Coplanar painted faces on building '+index+' axis '+axis+' '+color+' / '+b.color)
+        }
+      }
+    }
+    boxes.push({center,size,color})
+  }
+  const build=a===undefined?townHouse:villageHouse
+  build(frame,index,x,0,z,w,h,d,yaw,roofSite(x,z))
+}
+console.log('Building face overlap checks passed')
 await loadCity()
 const scene=new T.Scene(),lots=[]
 city(scene,lots)

@@ -41,7 +41,7 @@ function display(p:Part,x:number,z:number,width:number,kind:number){
   p(x,1.82,z-.345,width-.12,.86,.02,'#a67550')
   p(x,2.25,z-.15,.025,.48,.03,ink)
   p(x,2.05,z-.15,.35,.14,.23,'#ffdc8c',4)
-  p(x,.42,z-.17,width,.66,.39,oak)
+  p(x,.42,z-.17,width-.042,.66,.39,oak)
   if(kind===1){
     for(const s of [-1,1]){
       p(x+s*width*.22,1.16,z-.17,.71,.71,.065,ink,3)
@@ -71,7 +71,7 @@ function display(p:Part,x:number,z:number,width:number,kind:number){
   }
   p(x,1.89,z+.08,width,.062,.065,ink)
   p(x,.68,z+.08,width,.11,.15,ink)
-  p(x,.32,z+.02,width,.61,.15,'#617c73')
+  p(x,.32,z+.02,width-.16,.61,.15,'#617c73')
 }
 
 export function townHouse(frame:Frame,i:number,x:number,y:number,z:number,w:number,h:number,d:number,yaw:number,terrace:boolean){
@@ -80,11 +80,13 @@ export function townHouse(frame:Frame,i:number,x:number,y:number,z:number,w:numb
   const roof=traditional?h-1.32:h
   const floors=Math.max(1,Math.round((roof-4)/3.1)),step=(roof-4)/floors
   const plaster=office?'#98ada9':wall
-  // Recess the whole shop behind two masonry piers.
-  p(0,1.6,-.26,w,3.8,d-.52,ink)
+  // Meet at the slab instead of overlapping the side and rear faces.
+  // The projecting belt covers the join after globe projection.
+  p(0,1.35,-.26,w,3.3,d-.52,ink)
+  p(0,3,0,w+.14,.16,d+.15,plaster)
   p(0,(roof+3)/2,0,w,roof-3,d,plaster)
   for(const s of [-1,1]){
-    p(s*(w/2-.14),1.46,front-.22,.28,3.1,.64,wall)
+    p(s*(w/2-.14),1.44,front-.22,.345,3.04,.64,wall)
     display(p,s*(w/4+.205),front,w/2-.98,i)
   }
   p(0,1.28,front-.39,1.39,2.62,.11,tone)
@@ -92,7 +94,7 @@ export function townHouse(frame:Frame,i:number,x:number,y:number,z:number,w:numb
   p(.41,1.18,front-.25,.055,.43,.079,brass)
   for(const s of [-1,1])p(s*.66,1.26,front-.16,.11,2.59,.53,oak)
   p(0,.09,front-.09,1.49,.18,.53,'#bcb6a0')
-  p(0,2.88,front,w,.38,.75,ink)
+  p(0,2.88,front,w+.21,.38,.75,ink)
   p(0,3.57,front+.04,w-.22,1.12,.15,wall)
   if(i===0||i===2||i===7||i===10){
     // Wood lattice, paper lanterns and short fabric curtains at the doorway.
@@ -110,7 +112,7 @@ export function townHouse(frame:Frame,i:number,x:number,y:number,z:number,w:numb
     for(const s of [-1,1]){
       p(s*w*.5,1.52,0,.086,2.87,d*.93,ink)
       for(let j=-1;j<=1;j++)p(s*(w*.5+.06),1.51,j*d*.3,.074,2.63,d*.29,'#6a9291')
-      p(s*(w*.5-.14),roof*.5,0,.29,roof,.22+d,'#bfc9bc')
+      p(s*(w*.5-.14),roof*.5,0,.32,roof-.08,.22+d,'#bfc9bc')
     }
   }
   // Side and rear windows stay visible from alleys and the orbit camera.
@@ -135,7 +137,7 @@ export function townHouse(frame:Frame,i:number,x:number,y:number,z:number,w:numb
     p(0,bottom,0,w+.21,.17,d+.19,office?ink:'#e0d8be')
     if(office||traditional&&level===floors-1)continue
     const bx=(i%2?1:-1)*w*.11
-    p(bx,bottom,front+.43,w*.68,.17,.96,'#7c8781')
+    p(bx,bottom,front+.43,w*.68,.215,.96,'#7c8781')
     p(bx,bottom+.9,front+.86,w*.68,.061,.067,ink)
     for(let j=-4;j<=4;j++)p(bx+j*w*.084,bottom+.45,front+.86,.044,.91,.044,ink)
     if((i+level)%2===0){
@@ -180,7 +182,7 @@ export function villageHouse(frame:Frame,i:number,x:number,y:number,z:number,w:n
   gable(p,w,d,eave,forest?1.75:farm?1.47:.97,roof,!forest&&!coast)
   p(0,eave-.1,front,w+.28,.18,.27,site.color)
   for(const s of [-1,1]){
-    p(s*(w/2-.11),eave/2,front,.17,eave,.18,ink)
+    p(s*(w/2-.11),eave/2,front,.17,eave-.06,.18,ink)
     p(s*w/2,1.55,0,.085,1.28,d*.55,ink)
     p(s*(w/2+.05),1.55,0,.048,1.11,d*.50,glass)
     const u=s*w*.294
@@ -200,15 +202,15 @@ export function villageHouse(frame:Frame,i:number,x:number,y:number,z:number,w:n
     for(let j=0;j<9;j++)p(0,.19+j*.3,-front-.094,w*.75,.26,.085,'#8ea7a1')
     p(0,2.81,-front-.16,w*.88,.19,.52,site.color)
     for(const s of [-1,1]){
-      p(s*(w*.5-.23),eave*.5,-front,.12,eave,.16,ivory)
-      for(let k=-3;k<=3;k++)p(s*w*.5,eave*.5,d*.139*k,.078,eave,.045,site.color)
+      p(s*(w*.5-.23),eave*.5,-front,.12,eave-.08,.16,ivory)
+      for(let k=-3;k<=3;k++)p(s*w*.5,eave*.5,d*.139*k,.078,eave-.1,.045,site.color)
     }
     p(-w*.34,2.07,front+.24,.56,.56,.095,'#d86243',3)
     p(-w*.34,2.07,front+.303,.34,.34,.05,ivory,3)
     for(const s of [-1,1])p(s*.7,2.15,front+.29,.26,.34,.28,'#eeba69',2)
   }else if(forest){
-    for(const s of [-1,1])p(s*w*.46,eave/2,front+.063,.15,eave,.18,old?'#5e6356':'#714f3e')
-    for(let k=0;k<5;k++)p(0,.3+k*.51,-front,w,.037,.095,'#715d49')
+    for(const s of [-1,1])p(s*w*.46,eave/2,front+.063,.15,eave-.14,.18,old?'#5e6356':'#714f3e')
+    for(let k=0;k<5;k++)p(0,.3+k*.51,-front,w+.055,.037,.095,'#715d49')
     if(old){
       for(let k=0;k<6;k++)p(w*.38-k*.135,eave-.14-.34*Math.sin(k),front+.19,.43,.42,.27,'#597853',2)
       p(0,.95,front+.247,1.34,.21,.061,'#786043',0,-.28)
@@ -217,7 +219,7 @@ export function villageHouse(frame:Frame,i:number,x:number,y:number,z:number,w:n
     // Lake cottages have painted shutters and striped shades.
     for(const s of [-1,1]){
       p(s*w*.294,2.21,front+.14,w*.307,.11,.52,site.color)
-      p(s*w*.294,2.12,front+.37,w*.307,.092,.067,ivory)
+      p(s*w*.294,2.12,front+.37,w*.307+.04,.092,.067,ivory)
       for(const a of [-1,1])p(s*w*.294+w*a*.14,1.5,front+.138,.14,1.24,.069,site.color)
     }
   }
